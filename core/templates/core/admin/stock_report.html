@@ -1,4 +1,5 @@
 {% extends 'core/base.html' %}
+{% load static %}
 
 {% block title %}Stock Report{% endblock %}
 
@@ -9,12 +10,14 @@
     <div class="col-12">
         <div class="stat-card p-4">
             <div class="d-flex justify-content-between align-items-center mb-4">
-                <h4>Stock Levels</h4>
+                <h4>Stock Levels Dashboard</h4>
                 <div class="d-flex gap-2">
                     <select class="form-select" id="deliverySpotFilter" style="width: auto;">
                         <option value="">All Delivery Spots</option>
                         {% for spot in delivery_spots %}
-                        <option value="{{ spot.id }}">{{ spot.name }}</option>
+                        <option value="{{ spot.id }}" {% if selected_spot_id == spot.id|stringformat:"i" %}selected{% endif %}>
+                            {{ spot.name }} - {{ spot.woreda.name }}
+                        </option>
                         {% endfor %}
                     </select>
                     <button class="btn btn-outline-primary" onclick="exportToExcel()">
@@ -23,32 +26,88 @@
                 </div>
             </div>
 
+            <!-- Visualization Section -->
+            <div class="row mb-4">
+                <!-- Stock Distribution Chart -->
+                <div class="col-md-6 mb-4">
+                    <div class="stat-card p-4 h-100">
+                        <h5 class="mb-3">Stock Distribution</h5>
+                        <div class="chart-container" style="height: 250px;">
+                            <canvas id="stockDistributionChart"></canvas>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Stock Status Overview -->
+                <div class="col-md-6 mb-4">
+                    <div class="stat-card p-4 h-100">
+                        <h5 class="mb-3">Stock Status Overview</h5>
+                        <div class="chart-container" style="height: 250px;">
+                            <canvas id="stockStatusChart"></canvas>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Top Products by Stock Value -->
+                <div class="col-12 mb-4">
+                    <div class="stat-card p-4">
+                        <h5 class="mb-3">Top Products by Stock Value</h5>
+                        <div class="chart-container" style="height: 300px;">
+                            <canvas id="topProductsChart"></canvas>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
             <div class="table-responsive">
                 <table class="table table-hover" id="stockTable">
                     <thead>
                         <tr>
+                            <th>#</th>
                             <th>Product</th>
                             <th>Delivery Spot</th>
+                            <th>Woreda</th>
                             <th>Current Stock</th>
                             <th>Unit</th>
                             <th>Last Updated</th>
                             <th>Status</th>
+                            <th>Stock Value</th>
                             <th>Actions</th>
                         </tr>
                     </thead>
                     <tbody>
                         {% for stock in stocks %}
-                        <tr data-delivery-spot="{{ stock.delivery_spot.id }}">
+                        <tr data-delivery-spot="{{ stock.delivery_spot.id }}" 
+                            data-product-name="{{ stock.product.name }}"
+                            data-quantity="{{ stock.quantity }}"
+                            data-status="{% if stock.quantity > 10 %}in_stock{% elif stock.quantity > 0 %}low_stock{% else %}out_of_stock{% endif %}"
+                            data-value="{{ stock.quantity|floatformat:2 }}">
+                            <td>{{ forloop.counter }}</td>
                             <td>
                                 <strong>{{ stock.product.name }}</strong><br>
                                 <small class="text-muted">ETB {{ stock.product.price }}/{{ stock.product.unit }}</small>
                             </td>
                             <td>
                                 {{ stock.delivery_spot.name }}<br>
+                                <small class="text-muted">{{ stock.delivery_spot.phone }}</small>
+                            </td>
+                            <td>
+                                {{ stock.delivery_spot.woreda.name }}<br>
                                 <small class="text-muted">{{ stock.delivery_spot.sub_city }}</small>
                             </td>
                             <td>
-                                <strong>{{ stock.quantity }}</strong>
+                                <div class="d-flex align-items-center">
+                                    <strong class="{% if stock.quantity > 10 %}text-success{% elif stock.quantity > 0 %}text-warning{% else %}text-danger{% endif %} me-2">
+                                        {{ stock.quantity }}
+                                    </strong>
+                                    {% if stock.quantity > 0 %}
+                                    <div class="progress" style="width: 80px; height: 6px;">
+                                        <div class="progress-bar bg-{% if stock.quantity > 10 %}success{% elif stock.quantity > 0 %}warning{% else %}danger{% endif %}" 
+                                             style="width: {% widthratio stock.quantity 100 100 %}%">
+                                        </div>
+                                    </div>
+                                    {% endif %}
+                                </div>
                             </td>
                             <td>{{ stock.product.get_unit_display }}</td>
                             <td>{{ stock.last_updated|date:"M d, Y H:i" }}</td>
@@ -62,15 +121,31 @@
                                 {% endif %}
                             </td>
                             <td>
-                                <button class="btn btn-outline-primary btn-sm" data-bs-toggle="modal" 
-                                        data-bs-target="#stockHistoryModal{{ stock.id }}">
-                                    <i class="fas fa-chart-line"></i>
+                                <strong>ETB {% widthratio stock.quantity 1 stock.product.price %}</strong>
+                            </td>
+                            <td>
+                                <button class="btn btn-outline-info btn-sm view-transactions-btn" 
+                                        data-product-id="{{ stock.product.id }}"
+                                        data-delivery-spot-id="{{ stock.delivery_spot.id }}"
+                                        data-product-name="{{ stock.product.name }}"
+                                        data-delivery-spot-name="{{ stock.delivery_spot.name }}">
+                                    <i class="fas fa-receipt"></i> Transactions
                                 </button>
                             </td>
                         </tr>
                         {% empty %}
                         <tr>
-                            <td colspan="7" class="text-center">No stock data available</td>
+                            <td colspan="10" class="text-center py-4">
+                                <i class="fas fa-boxes fa-3x text-muted mb-3"></i>
+                                <h5 class="text-muted">No Stock Data Available</h5>
+                                <p class="text-muted">
+                                    {% if selected_spot_id %}
+                                    No stock found for selected delivery spot.
+                                    {% else %}
+                                    No stock data found. Add purchases to see stock levels.
+                                    {% endif %}
+                                </p>
+                            </td>
                         </tr>
                         {% endfor %}
                     </tbody>
@@ -80,65 +155,770 @@
     </div>
 </div>
 
-<!-- Stock Summary Cards -->
+<!-- Enhanced Stock Summary Cards -->
 <div class="row mt-4">
-    <div class="col-xl-3 col-md-6 mb-4">
-        <div class="stat-card p-4 text-center">
-            <i class="fas fa-boxes fa-2x text-success mb-3"></i>
-            <h3>{{ total_products }}</h3>
+    <div class="col-xl-2 col-md-4 mb-4">
+        <div class="stat-card p-3 text-center">
+            <i class="fas fa-boxes fa-2x text-success mb-2"></i>
+            <h4>{{ total_products }}</h4>
             <p class="text-muted mb-0">Total Products</p>
         </div>
     </div>
-    <div class="col-xl-3 col-md-6 mb-4">
-        <div class="stat-card p-4 text-center">
-            <i class="fas fa-warehouse fa-2x text-primary mb-3"></i>
-            <h3>{{ total_delivery_spots }}</h3>
+    <div class="col-xl-2 col-md-4 mb-4">
+        <div class="stat-card p-3 text-center">
+            <i class="fas fa-warehouse fa-2x text-primary mb-2"></i>
+            <h4>{{ total_delivery_spots }}</h4>
             <p class="text-muted mb-0">Delivery Spots</p>
         </div>
     </div>
-    <div class="col-xl-3 col-md-6 mb-4">
-        <div class="stat-card p-4 text-center">
-            <i class="fas fa-exclamation-triangle fa-2x text-warning mb-3"></i>
-            <h3>{{ low_stock_items }}</h3>
-            <p class="text-muted mb-0">Low Stock Items</p>
+    <div class="col-xl-2 col-md-4 mb-4">
+        <div class="stat-card p-3 text-center">
+            <i class="fas fa-check-circle fa-2x text-success mb-2"></i>
+            <h4 id="inStockCount">{{ in_stock_items }}</h4>
+            <p class="text-muted mb-0">In Stock</p>
         </div>
     </div>
-    <div class="col-xl-3 col-md-6 mb-4">
-        <div class="stat-card p-4 text-center">
-            <i class="fas fa-times-circle fa-2x text-danger mb-3"></i>
-            <h3>{{ out_of_stock_items }}</h3>
+    <div class="col-xl-2 col-md-4 mb-4">
+        <div class="stat-card p-3 text-center">
+            <i class="fas fa-exclamation-triangle fa-2x text-warning mb-2"></i>
+            <h4 id="lowStockCount">{{ low_stock_items }}</h4>
+            <p class="text-muted mb-0">Low Stock</p>
+        </div>
+    </div>
+    <div class="col-xl-2 col-md-4 mb-4">
+        <div class="stat-card p-3 text-center">
+            <i class="fas fa-times-circle fa-2x text-danger mb-2"></i>
+            <h4 id="outOfStockCount">{{ out_of_stock_items }}</h4>
             <p class="text-muted mb-0">Out of Stock</p>
+        </div>
+    </div>
+    <div class="col-xl-2 col-md-4 mb-4">
+        <div class="stat-card p-3 text-center">
+            <i class="fas fa-chart-line fa-2x text-info mb-2"></i>
+            <h4>ETB <span id="totalStockValue">0</span></h4>
+            <p class="text-muted mb-0">Total Value</p>
         </div>
     </div>
 </div>
 
-<script>
-document.addEventListener('DOMContentLoaded', function() {
-    const deliverySpotFilter = document.getElementById('deliverySpotFilter');
-    const stockTable = document.getElementById('stockTable');
+<!-- Delivery Spot Performance -->
+<div class="row mt-4">
+    <div class="col-md-12">
+        <div class="stat-card p-4">
+            <h5 class="mb-3">Delivery Spot Performance</h5>
+            <div class="chart-container" style="height: 300px;">
+                <canvas id="deliverySpotChart"></canvas>
+            </div>
+        </div>
+    </div>
+</div>
 
+<!-- Transactions Modal -->
+<div class="modal fade" id="transactionsModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="transactionsModalTitle">
+                    <i class="fas fa-receipt me-2"></i>Transaction History
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div id="transactionsLoading" class="text-center py-4">
+                    <div class="spinner-border text-primary"></div>
+                    <p class="mt-2 text-muted">Loading transactions...</p>
+                </div>
+                <div id="transactionsContent" style="display: none;">
+                    <!-- Transactions will be loaded here -->
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+.stock-table th {
+    background-color: #f8f9fa;
+    font-weight: 600;
+}
+.view-transactions-btn {
+    font-size: 0.75rem;
+    padding: 0.25rem 0.5rem;
+}
+.transaction-item {
+    border-left: 4px solid #007bff;
+    padding-left: 1rem;
+    margin-bottom: 1rem;
+}
+.transaction-sale {
+    border-left-color: #28a745;
+}
+.transaction-purchase {
+    border-left-color: #ffc107;
+}
+.progress {
+    background-color: #e9ecef;
+}
+.chart-container {
+    position: relative;
+    width: 100%;
+    min-height: 200px;
+}
+.chart-container canvas {
+    display: block;
+    max-width: 100%;
+}
+.no-data-message {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    text-align: center;
+    color: #6c757d;
+    width: 100%;
+}
+/* Prevent page jumping during chart initialization */
+.stat-card {
+    overflow: hidden;
+}
+</style>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+// Global variables for charts
+let stockDistributionChart = null;
+let stockStatusChart = null;
+let topProductsChart = null;
+let deliverySpotChart = null;
+
+// Animation configurations
+const chartAnimations = {
+    doughnut: {
+        animation: {
+            animateRotate: true,
+            animateScale: true,
+            duration: 1000,
+            easing: 'easeOutQuart'
+        }
+    },
+    bar: {
+        animation: {
+            duration: 800,
+            easing: 'easeOutQuart'
+        }
+    },
+    horizontalBar: {
+        animation: {
+            duration: 800,
+            easing: 'easeOutQuart'
+        }
+    }
+};
+
+// Chart configuration with proper responsive settings
+const chartConfig = {
+    responsive: true,
+    maintainAspectRatio: false,
+    layout: {
+        padding: {
+            top: 10,
+            bottom: 10,
+            left: 10,
+            right: 10
+        }
+    }
+};
+
+document.addEventListener('DOMContentLoaded', function() {
+    // Initialize charts after a small delay to ensure DOM is fully ready
+    setTimeout(() => {
+        initializeCharts();
+        calculateTotalStockValue();
+    }, 100);
+    
+    const deliverySpotFilter = document.getElementById('deliverySpotFilter');
+    
     deliverySpotFilter.addEventListener('change', function() {
         const selectedSpot = this.value;
+        const url = new URL(window.location.href);
         
-        stockTable.querySelectorAll('tbody tr').forEach(row => {
-            if (!selectedSpot || row.dataset.deliverySpot === selectedSpot) {
-                row.style.display = '';
-            } else {
-                row.style.display = 'none';
-            }
+        if (selectedSpot) {
+            url.searchParams.set('delivery_spot', selectedSpot);
+        } else {
+            url.searchParams.delete('delivery_spot');
+        }
+        
+        window.location.href = url.toString();
+    });
+
+    // Transaction viewer functionality
+    document.querySelectorAll('.view-transactions-btn').forEach(btn => {
+        btn.addEventListener('click', function() {
+            const productId = this.dataset.productId;
+            const deliverySpotId = this.dataset.deliverySpotId;
+            const productName = this.dataset.productName;
+            const deliverySpotName = this.dataset.deliverySpotName;
+            
+            showTransactions(productId, deliverySpotId, productName, deliverySpotName);
         });
+    });
+
+    // Handle window resize for chart responsiveness
+    let resizeTimeout;
+    window.addEventListener('resize', function() {
+        clearTimeout(resizeTimeout);
+        resizeTimeout = setTimeout(() => {
+            resizeCharts();
+        }, 250);
     });
 });
 
+function initializeCharts() {
+    // Calculate stock statistics from table data
+    const stockData = calculateStockStatistics();
+    
+    // Initialize all charts with proper animations
+    initializeDistributionChart(stockData);
+    initializeStatusChart(stockData);
+    initializeTopProductsChart();
+    initializeDeliverySpotChart();
+}
+
+function resizeCharts() {
+    const charts = [stockDistributionChart, stockStatusChart, topProductsChart, deliverySpotChart];
+    charts.forEach(chart => {
+        if (chart) {
+            chart.resize();
+        }
+    });
+}
+
+function calculateStockStatistics() {
+    const stockRows = document.querySelectorAll('tbody tr[data-quantity]');
+    let inStockCount = 0;
+    let lowStockCount = 0;
+    let outOfStockCount = 0;
+    
+    stockRows.forEach(row => {
+        const status = row.dataset.status;
+        if (status === 'in_stock') inStockCount++;
+        else if (status === 'low_stock') lowStockCount++;
+        else if (status === 'out_of_stock') outOfStockCount++;
+    });
+    
+    // Update the summary cards
+    document.getElementById('inStockCount').textContent = inStockCount;
+    document.getElementById('lowStockCount').textContent = lowStockCount;
+    document.getElementById('outOfStockCount').textContent = outOfStockCount;
+    
+    return {
+        inStock: inStockCount,
+        lowStock: lowStockCount,
+        outOfStock: outOfStockCount,
+        total: inStockCount + lowStockCount + outOfStockCount
+    };
+}
+
+function initializeDistributionChart(stockData) {
+    const distributionCtx = document.getElementById('stockDistributionChart');
+    if (!distributionCtx) return;
+    
+    // Destroy existing chart if it exists
+    if (stockDistributionChart) {
+        stockDistributionChart.destroy();
+        stockDistributionChart = null;
+    }
+    
+    // Check if we have data to display
+    if (stockData.total === 0) {
+        showNoDataMessage(distributionCtx, 'No stock data available');
+        return;
+    }
+    
+    const ctx = distributionCtx.getContext('2d');
+    stockDistributionChart = new Chart(ctx, {
+        type: 'doughnut',
+        data: {
+            labels: ['In Stock', 'Low Stock', 'Out of Stock'],
+            datasets: [{
+                data: [stockData.inStock, stockData.lowStock, stockData.outOfStock],
+                backgroundColor: ['#28a745', '#ffc107', '#dc3545'],
+                borderWidth: 2,
+                borderColor: '#fff',
+                hoverBorderWidth: 3,
+                hoverOffset: 8
+            }]
+        },
+        options: {
+            ...chartConfig,
+            animation: chartAnimations.doughnut.animation,
+            plugins: {
+                legend: {
+                    position: 'bottom',
+                    labels: {
+                        padding: 20,
+                        usePointStyle: true,
+                        boxWidth: 12
+                    }
+                },
+                tooltip: {
+                    callbacks: {
+                        label: function(context) {
+                            const label = context.label || '';
+                            const value = context.raw || 0;
+                            const percentage = stockData.total > 0 ? ((value / stockData.total) * 100).toFixed(1) : 0;
+                            return `${label}: ${value} (${percentage}%)`;
+                        }
+                    }
+                }
+            },
+            cutout: '60%'
+        }
+    });
+}
+
+function initializeStatusChart(stockData) {
+    const statusCtx = document.getElementById('stockStatusChart');
+    if (!statusCtx) return;
+    
+    // Destroy existing chart if it exists
+    if (stockStatusChart) {
+        stockStatusChart.destroy();
+        stockStatusChart = null;
+    }
+    
+    // Check if we have data to display
+    if (stockData.total === 0) {
+        showNoDataMessage(statusCtx, 'No stock data available');
+        return;
+    }
+    
+    const ctx = statusCtx.getContext('2d');
+    stockStatusChart = new Chart(ctx, {
+        type: 'bar',
+        data: {
+            labels: ['In Stock', 'Low Stock', 'Out of Stock'],
+            datasets: [{
+                label: 'Number of Items',
+                data: [stockData.inStock, stockData.lowStock, stockData.outOfStock],
+                backgroundColor: ['#28a745', '#ffc107', '#dc3545'],
+                borderWidth: 1,
+                borderRadius: 4,
+                borderSkipped: false
+            }]
+        },
+        options: {
+            ...chartConfig,
+            animation: chartAnimations.bar.animation,
+            scales: {
+                y: {
+                    beginAtZero: true,
+                    title: {
+                        display: true,
+                        text: 'Number of Items'
+                    },
+                    grid: {
+                        drawBorder: false
+                    }
+                },
+                x: {
+                    grid: {
+                        display: false
+                    }
+                }
+            },
+            plugins: {
+                legend: {
+                    display: false
+                }
+            }
+        }
+    });
+}
+
+function initializeTopProductsChart() {
+    const topProductsCtx = document.getElementById('topProductsChart');
+    if (!topProductsCtx) return;
+    
+    const products = [];
+    const quantities = [];
+    const colors = [];
+    
+    // Get top 10 products by quantity
+    const stockRows = document.querySelectorAll('tbody tr[data-quantity]');
+    const sortedRows = Array.from(stockRows).sort((a, b) => {
+        return parseFloat(b.dataset.quantity) - parseFloat(a.dataset.quantity);
+    }).slice(0, Math.min(10, stockRows.length));
+    
+    sortedRows.forEach(row => {
+        const productName = row.dataset.productName || 'Unknown Product';
+        const quantity = parseFloat(row.dataset.quantity) || 0;
+        
+        // Shorten long product names
+        const shortName = productName.length > 20 ? productName.substring(0, 20) + '...' : productName;
+        products.push(shortName);
+        quantities.push(quantity);
+        
+        // Color based on status
+        const status = row.dataset.status;
+        if (status === 'in_stock') colors.push('#28a745');
+        else if (status === 'low_stock') colors.push('#ffc107');
+        else colors.push('#dc3545');
+    });
+    
+    // Destroy existing chart if it exists
+    if (topProductsChart) {
+        topProductsChart.destroy();
+        topProductsChart = null;
+    }
+    
+    if (products.length === 0) {
+        showNoDataMessage(topProductsCtx, 'No product data available');
+        return;
+    }
+    
+    const ctx = topProductsCtx.getContext('2d');
+    topProductsChart = new Chart(ctx, {
+        type: 'bar',
+        data: {
+            labels: products,
+            datasets: [{
+                label: 'Stock Quantity',
+                data: quantities,
+                backgroundColor: colors,
+                borderWidth: 1,
+                borderRadius: 2
+            }]
+        },
+        options: {
+            ...chartConfig,
+            indexAxis: 'y',
+            animation: chartAnimations.horizontalBar.animation,
+            scales: {
+                x: {
+                    beginAtZero: true,
+                    title: {
+                        display: true,
+                        text: 'Quantity'
+                    },
+                    grid: {
+                        drawBorder: false
+                    }
+                },
+                y: {
+                    grid: {
+                        display: false
+                    },
+                    ticks: {
+                        autoSkip: false,
+                        maxRotation: 0
+                    }
+                }
+            },
+            plugins: {
+                legend: {
+                    display: false
+                }
+            }
+        }
+    });
+}
+
+function initializeDeliverySpotChart() {
+    const deliverySpotCtx = document.getElementById('deliverySpotChart');
+    if (!deliverySpotCtx) return;
+    
+    // Group stocks by delivery spot
+    const deliverySpotData = {};
+    const stockRows = document.querySelectorAll('tbody tr[data-delivery-spot]');
+    
+    stockRows.forEach(row => {
+        const spotId = row.dataset.deliverySpot;
+        const status = row.dataset.status;
+        const spotName = row.cells[2].textContent.trim().split('\n')[0]; // Get just the spot name
+        
+        if (!deliverySpotData[spotId]) {
+            deliverySpotData[spotId] = {
+                name: spotName,
+                inStock: 0,
+                lowStock: 0,
+                outOfStock: 0
+            };
+        }
+        
+        if (status === 'in_stock') deliverySpotData[spotId].inStock++;
+        else if (status === 'low_stock') deliverySpotData[spotId].lowStock++;
+        else if (status === 'out_of_stock') deliverySpotData[spotId].outOfStock++;
+    });
+    
+    const spots = Object.values(deliverySpotData).slice(0, 8); // Top 8 spots
+    const labels = spots.map(spot => spot.name);
+    const inStockData = spots.map(spot => spot.inStock);
+    const lowStockData = spots.map(spot => spot.lowStock);
+    const outOfStockData = spots.map(spot => spot.outOfStock);
+    
+    // Destroy existing chart if it exists
+    if (deliverySpotChart) {
+        deliverySpotChart.destroy();
+        deliverySpotChart = null;
+    }
+    
+    if (spots.length === 0) {
+        showNoDataMessage(deliverySpotCtx, 'No delivery spot data available');
+        return;
+    }
+    
+    const ctx = deliverySpotCtx.getContext('2d');
+    deliverySpotChart = new Chart(ctx, {
+        type: 'bar',
+        data: {
+            labels: labels,
+            datasets: [
+                {
+                    label: 'In Stock',
+                    data: inStockData,
+                    backgroundColor: '#28a745',
+                    stack: 'Stack 0',
+                    borderRadius: 2
+                },
+                {
+                    label: 'Low Stock',
+                    data: lowStockData,
+                    backgroundColor: '#ffc107',
+                    stack: 'Stack 0',
+                    borderRadius: 2
+                },
+                {
+                    label: 'Out of Stock',
+                    data: outOfStockData,
+                    backgroundColor: '#dc3545',
+                    stack: 'Stack 0',
+                    borderRadius: 2
+                }
+            ]
+        },
+        options: {
+            ...chartConfig,
+            animation: chartAnimations.bar.animation,
+            scales: {
+                x: {
+                    stacked: true,
+                    grid: {
+                        display: false
+                    }
+                },
+                y: {
+                    stacked: true,
+                    beginAtZero: true,
+                    title: {
+                        display: true,
+                        text: 'Number of Items'
+                    },
+                    grid: {
+                        drawBorder: false
+                    }
+                }
+            },
+            plugins: {
+                legend: {
+                    position: 'bottom',
+                    labels: {
+                        padding: 15,
+                        usePointStyle: true,
+                        boxWidth: 12
+                    }
+                }
+            }
+        }
+    });
+}
+
+function showNoDataMessage(canvasElement, message) {
+    const container = canvasElement.parentElement;
+    
+    // Create message element if it doesn't exist
+    let messageEl = container.querySelector('.no-data-message');
+    if (!messageEl) {
+        messageEl = document.createElement('div');
+        messageEl.className = 'no-data-message';
+        container.appendChild(messageEl);
+    }
+    
+    messageEl.innerHTML = `
+        <i class="fas fa-chart-bar fa-2x mb-2"></i>
+        <p class="mb-0">${message}</p>
+    `;
+}
+
+// ... rest of the functions (calculateTotalStockValue, showTransactions, renderTransactions, exportToExcel) remain the same ...
+function calculateTotalStockValue() {
+    let totalValue = 0;
+    document.querySelectorAll('tbody tr').forEach(row => {
+        try {
+            const quantityText = row.cells[4].querySelector('strong').textContent;
+            const quantity = parseFloat(quantityText.replace(/,/g, '')) || 0;
+            
+            const priceText = row.cells[1].querySelector('small').textContent;
+            const priceMatch = priceText.match(/ETB\s*([\d,]+\.?\d*)/);
+            const price = priceMatch ? parseFloat(priceMatch[1].replace(/,/g, '')) : 0;
+            
+            totalValue += quantity * price;
+        } catch (error) {
+            console.warn('Error calculating stock value for row:', error);
+        }
+    });
+    
+    document.getElementById('totalStockValue').textContent = totalValue.toLocaleString('en-US', {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2
+    });
+}
+
+function showTransactions(productId, deliverySpotId, productName, deliverySpotName) {
+    const modal = new bootstrap.Modal(document.getElementById('transactionsModal'));
+    const title = document.getElementById('transactionsModalTitle');
+    const loading = document.getElementById('transactionsLoading');
+    const content = document.getElementById('transactionsContent');
+    
+    // Update modal title
+    title.innerHTML = `<i class="fas fa-receipt me-2"></i>Transactions - ${productName} at ${deliverySpotName}`;
+    
+    // Show loading, hide content
+    loading.style.display = 'block';
+    content.style.display = 'none';
+    
+    // Show modal
+    modal.show();
+    
+    // Fetch transactions data
+    fetch(`/transactions/view/?product_id=${productId}&delivery_spot_id=${deliverySpotId}`)
+        .then(response => {
+            if (!response.ok) {
+                throw new Error(`HTTP error! status: ${response.status}`);
+            }
+            return response.json();
+        })
+        .then(data => {
+            loading.style.display = 'none';
+            content.style.display = 'block';
+            
+            if (data.success) {
+                content.innerHTML = renderTransactions(data.transactions, data.summary);
+            } else {
+                content.innerHTML = `
+                    <div class="alert alert-danger">
+                        <i class="fas fa-exclamation-triangle me-2"></i>
+                        Error loading transactions: ${data.error || 'Unknown error'}
+                    </div>
+                `;
+            }
+        })
+        .catch(error => {
+            console.error('Error fetching transactions:', error);
+            loading.style.display = 'none';
+            content.style.display = 'block';
+            content.innerHTML = `
+                <div class="alert alert-danger">
+                    <i class="fas fa-exclamation-triangle me-2"></i>
+                    Error loading transactions: ${error.message}
+                </div>
+            `;
+        });
+}
+
+function renderTransactions(transactions, summary) {
+    if (!transactions || transactions.length === 0) {
+        return `
+            <div class="text-center py-4">
+                <i class="fas fa-receipt fa-3x text-muted mb-3"></i>
+                <h5 class="text-muted">No Transactions Found</h5>
+                <p class="text-muted">No sales or purchases recorded for this product at this delivery spot.</p>
+            </div>
+        `;
+    }
+    
+    let html = `
+        <div class="row mb-4">
+            <div class="col-md-4">
+                <div class="card bg-light">
+                    <div class="card-body text-center">
+                        <h6 class="card-title">Total Sales</h6>
+                        <h4 class="text-success">ETB ${summary?.total_sales || '0.00'}</h4>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="card bg-light">
+                    <div class="card-body text-center">
+                        <h6 class="card-title">Total Purchases</h6>
+                        <h4 class="text-warning">ETB ${summary?.total_purchases || '0.00'}</h4>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="card bg-light">
+                    <div class="card-body text-center">
+                        <h6 class="card-title">Net Revenue</h6>
+                        <h4 class="text-primary">ETB ${summary?.net_revenue || '0.00'}</h4>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <h6 class="mb-3">Transaction History</h6>
+    `;
+    
+    transactions.forEach(transaction => {
+        const isSale = transaction.transaction_type === 'order';
+        const typeClass = isSale ? 'transaction-sale' : 'transaction-purchase';
+        const typeBadge = isSale ? 'bg-success' : 'bg-warning';
+        const typeText = isSale ? 'SALE' : 'PURCHASE';
+        const icon = isSale ? 'fa-shopping-cart' : 'fa-box';
+        
+        html += `
+            <div class="transaction-item ${typeClass}">
+                <div class="d-flex justify-content-between align-items-start">
+                    <div>
+                        <span class="badge ${typeBadge} me-2">
+                            <i class="fas ${icon} me-1"></i>${typeText}
+                        </span>
+                        <strong>ETB ${transaction.amount || '0.00'}</strong>
+                    </div>
+                    <small class="text-muted">${transaction.timestamp || 'Unknown date'}</small>
+                </div>
+                <div class="mt-1">
+                    <small class="text-muted">
+                        ${isSale ? 
+                          `Order #${transaction.order_id || 'N/A'} • ${transaction.customer_name || 'Customer'}` : 
+                          `Purchase #${transaction.purchase_id || 'N/A'} • ${transaction.supplier_name || 'Supplier'}`
+                        }
+                    </small>
+                </div>
+                ${transaction.quantity ? `
+                <div class="mt-1">
+                    <small>Quantity: ${transaction.quantity} ${transaction.unit || ''}</small>
+                </div>
+                ` : ''}
+            </div>
+        `;
+    });
+    
+    return html;
+}
+
 function exportToExcel() {
-    // Simple table export (for demo purposes)
     const table = document.getElementById('stockTable');
     let csv = [];
     
     // Headers
     let headers = [];
     table.querySelectorAll('thead th').forEach(th => {
-        headers.push(th.textContent.trim());
+        if (th.textContent.trim() !== 'Actions') {
+            headers.push(th.textContent.trim());
+        }
     });
     csv.push(headers.join(','));
     
@@ -147,7 +927,7 @@ function exportToExcel() {
         if (row.style.display !== 'none') {
             let rowData = [];
             row.querySelectorAll('td').forEach((cell, index) => {
-                if (index !== 6) { // Skip actions column
+                if (index !== 9) { // Skip actions column
                     rowData.push(cell.textContent.trim().replace(/,/g, ''));
                 }
             });

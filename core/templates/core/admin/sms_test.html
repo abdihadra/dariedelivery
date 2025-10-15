@@ -1,0 +1,63 @@
+{% extends 'core/base.html' %}
+
+{% block title %}SMS Test{% endblock %}
+
+{% block content %}
+<div class="container mt-4">
+    <div class="row">
+        <div class="col-md-6">
+            <div class="card">
+                <div class="card-header">
+                    <h4>Test SMS Functionality</h4>
+                </div>
+                <div class="card-body">
+                    <p>Click the button below to test SMS sending.</p>
+                    <p>Check your Django console for detailed debugging information.</p>
+                    
+                    <button id="testSmsBtn" class="btn btn-primary">
+                        Test SMS Now
+                    </button>
+                    
+                    <div id="result" class="mt-3" style="display: none;">
+                        <div class="alert alert-info">
+                            <strong>Result:</strong> <span id="resultText"></span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+document.getElementById('testSmsBtn').addEventListener('click', function() {
+    const btn = this;
+    const originalText = btn.innerHTML;
+    
+    btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Testing...';
+    btn.disabled = true;
+    
+    fetch('/test-sms/')
+        .then(response => response.json())
+        .then(data => {
+            document.getElementById('resultText').textContent = data.message;
+            document.getElementById('result').style.display = 'block';
+            
+            if (data.success) {
+                document.getElementById('result').className = 'mt-3 alert alert-success';
+            } else {
+                document.getElementById('result').className = 'mt-3 alert alert-danger';
+            }
+        })
+        .catch(error => {
+            document.getElementById('resultText').textContent = 'Error: ' + error.message;
+            document.getElementById('result').className = 'mt-3 alert alert-danger';
+            document.getElementById('result').style.display = 'block';
+        })
+        .finally(() => {
+            btn.innerHTML = originalText;
+            btn.disabled = false;
+        });
+});
+</script>
+{% endblock %}

@@ -36,16 +36,17 @@ class CustomUserCreationForm(UserCreationForm):
 class CustomerForm(forms.ModelForm):
     class Meta:
         model = Customer
-        fields = ['customer_type', 'woreda', 'house_number', 'delivery_spot', 
-                 'family_size', 'tin', 'license_number', 'field_of_work', 
+        fields = ['customer_type', 'woreda', 'house_number','delivery_spot',
+                 'family_size', 'tin','license_number', 'field_of_work', 
                  'latitude', 'longitude', 'nfc_id']
         widgets = {
             'customer_type': forms.Select(attrs={'class': 'form-control', 'required': True}),
             'woreda': forms.Select(attrs={'class': 'form-control', 'required': True}),
             'house_number': forms.TextInput(attrs={'class': 'form-control', 'required': True}),
+            
             'delivery_spot': forms.Select(attrs={'class': 'form-control', 'required': True}),
             'family_size': forms.NumberInput(attrs={'class': 'form-control'}),
-            'tin': forms.TextInput(attrs={'class': 'form-control'}),
+            'tin': forms.TextInput(attrs={'class': 'form-control'}),           
             'license_number': forms.TextInput(attrs={'class': 'form-control'}),
             'field_of_work': forms.TextInput(attrs={'class': 'form-control'}),
             'latitude': forms.NumberInput(attrs={'class': 'form-control', 'step': 'any'}),

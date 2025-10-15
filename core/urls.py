@@ -7,14 +7,19 @@ urlpatterns = [
     path('register/', views.register, name='register'),
     path('login/', views.custom_login, name='login'),
     path('logout/', views.custom_logout, name='logout'),
-    
+    path('sms-test-page/', views.sms_test_page, name='sms_test_page'),
     # Dashboard
     path('', views.dashboard, name='dashboard'),
-    
+    path('test-sms/', views.test_sms, name='test_sms'),
     # Admin management
     path('products/', views.product_management, name='product_management'),
     path('suppliers/', views.supplier_management, name='supplier_management'),
     path('orders/', views.order_management, name='order_management'),
+    path('order-management/', views.order_management, name='order_management'),
+    
+    path('api/delivery-spot-customers/<int:delivery_spot_id>/', views.delivery_spot_customers_api, name='delivery_spot_customers_api'),
+    path('create-bulk-orders/', views.create_bulk_orders, name='create_bulk_orders'),
+    path('assign-order/<int:order_id>/', views.assign_order, name='assign_order'),  # Make sure t
     path('customers/', views.customer_management, name='customer_management'),
     path('customers/add/', views.add_customer_ajax, name='add_customer_ajax'),  # Add this line
     path('customers/view/<int:customer_id>/', views.view_customer, name='view_customer'),
@@ -28,13 +33,19 @@ urlpatterns = [
     path('purchases/edit/<int:purchase_id>/', views.edit_purchase, name='edit_purchase'),
     path('purchases/delete/<int:purchase_id>/', views.delete_purchase, name='delete_purchase'),
     path('stock-report/', views.stock_report, name='stock_report'),
+    path('transactions/view/', views.view_transactions_api, name='view_transactions_api'),
     path('order-report/', views.order_report, name='order_report'),
     
     # Agent URLs
     path('agent/orders/', views.agent_orders, name='agent_orders'),
     path('agent/nfc-verification/', views.nfc_verification, name='nfc_verification'),
+    
+    # Add this temporary debug URL
+    path('debug-url-test/<int:order_id>/', views.debug_url_test, name='debug_url_test'),
+    
     path('agent/complete-order/<int:order_id>/', views.complete_order, name='complete_order'),
     path('agent/order-history/', views.order_history, name='order_history'),
+   
     path('agent/stock-report/', views.agent_stock_report, name='agent_stock_report'),
     path('agent/transaction-report/', views.agent_transaction_report, name='agent_transaction_report'),
     

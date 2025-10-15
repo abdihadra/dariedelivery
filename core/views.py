@@ -13,6 +13,19 @@ import requests
 import csv
 from .models import *
 from .forms import *
+from django.contrib.auth.decorators import login_required
+from django.http import JsonResponse
+from django.views.decorators.http import require_POST, require_GET
+from django.template.loader import render_to_string
+from django.db import transaction
+from django.contrib import messages
+from django.core.exceptions import ValidationError
+from .models import Customer, CustomUser, DeliverySpot, Woreda
+from .forms import CustomUserCreationForm, CustomerForm
+from .decorators import admin_required
+
+
+from .utils import send_geezsms  # We'll create this utility
 
 # Authentication Views
 def register(request):
@@ -65,7 +78,39 @@ def admin_required(view_func):
             return redirect('dashboard')
         return view_func(request, *args, **kwargs)
     return wrapper
-
+def sms_test_page(request):
+    """Simple page to test SMS"""
+    return render(request, 'core/admin/sms_test.html')
+@login_required
+def test_sms(request):
+    """Test SMS functionality"""
+    # Test phone number - replace with your actual phone number
+    test_phone = "0912611166"  # Use your phone number here
+    test_message = "Test message from Django delivery app. This confirms SMS is working!"
+    
+    try:
+        print(f"=== SMS TEST STARTED ===")
+        print(f"Testing SMS to: {test_phone}")
+        print(f"Message: {test_message}")
+        
+        success = send_geezsms(test_phone, test_message)
+        
+        print(f"=== SMS TEST RESULT ===")
+        print(f"Success: {success}")
+        
+        return JsonResponse({
+            'success': success,
+            'message': f'SMS test {"succeeded" if success else "failed"} to {test_phone}',
+            'test_phone': test_phone
+        })
+    except Exception as e:
+        print(f"=== SMS TEST ERROR ===")
+        print(f"Error: {str(e)}")
+        return JsonResponse({
+            'success': False,
+            'error': str(e),
+            'test_phone': test_phone
+        })
 def agent_required(view_func):
     def wrapper(request, *args, **kwargs):
         if not request.user.is_authenticated:
@@ -97,29 +142,74 @@ def customer_required(view_func):
     return wrapper
 
 # Utility Functions
-def send_sms(phone_number, message):
+def send_geezsms(phone_number, message):
     """
-    Send SMS using GeezSMS API
+    Send SMS using GeezSMS API - CORRECT VERSION USING GET
     """
     try:
-        # GeezSMS API configuration
-        api_key = "your_geezsms_api_key"  # Replace with actual API key
-        sender_id = "DeliveryPro"  # Replace with your sender ID
+        print(f"=== GeezSMS API - CORRECT GET REQUEST ===")
+        print(f"Original phone: {phone_number}")
         
-        url = "https://api.geezsms.com/api/v1/sms/send"
-        payload = {
-            "api_key": api_key,
-            "sender_id": sender_id,
-            "message": message,
-            "phone": phone_number
+        # Format phone number - MUST start with 2519
+        phone_number = ''.join(filter(str.isdigit, phone_number))
+        if phone_number.startswith('09') and len(phone_number) == 10:
+            phone_number = '251' + phone_number[1:]
+        
+        # Ensure phone starts with 2519 as per documentation
+        if not phone_number.startswith('2519'):
+            print(f"❌ Phone must start with 2519, got: {phone_number}")
+            return False
+        
+        print(f"Formatted phone: {phone_number}")
+        print(f"Message length: {len(message)} characters")
+        
+        # Check message length (max 335 characters)
+        if len(message) > 335:
+            message = message[:332] + "..."
+            print(f"Message truncated to 335 characters")
+        
+        # CORRECT API ENDPOINT - GET request with query parameters
+        base_url = "https://api.geezsms.com/api/v1/sms/send"
+        
+        # Build query parameters
+        params = {
+            'token': 'M7bSvno1a97oclzj3AmzySDRoBIauTQw',
+            'phone': phone_number,
+            'msg': message,
+            # 'shortcode_id': 'your_shortcode_id'  # Optional
         }
         
-        response = requests.post(url, json=payload)
-        return response.status_code == 200
+        print(f"✅ API URL: {base_url}")
+        print(f"✅ Query Parameters:")
+        for key, value in params.items():
+            if key == 'token':
+                print(f"   {key}: {value[:10]}...")
+            else:
+                print(f"   {key}: {value}")
+        
+        import requests
+        print(f"🚀 Sending GET request...")
+        
+        response = requests.get(base_url, params=params, timeout=30)
+        
+        print(f"📡 Response Status: {response.status_code}")
+        print(f"📡 Response Headers: {dict(response.headers)}")
+        print(f"📡 Response Content: {response.text}")
+        
+        # According to documentation: "No response body" for success
+        # A 200 status with empty response usually means success
+        if response.status_code == 200:
+            print(f"✅ SUCCESS - 200 status with no response body (as per documentation)")
+            return True
+        else:
+            print(f"❌ FAILED - Status: {response.status_code}")
+            return False
+            
     except Exception as e:
-        print(f"SMS sending failed: {e}")
+        print(f"💥 Error: {e}")
+        import traceback
+        print(f"Traceback: {traceback.format_exc()}")
         return False
-
 # Dashboard Views
 @login_required
 def dashboard(request):
@@ -311,11 +401,14 @@ def delete_supplier(request, supplier_id):
     # If not POST, redirect back
     return redirect('supplier_management')
 
+
+
 @login_required
 @admin_required
 def order_management(request):
     orders = Order.objects.all().select_related('customer__user', 'delivery_spot').order_by('-created_at')
     products = Product.objects.filter(is_active=True)
+    delivery_spots = DeliverySpot.objects.all().select_related('user')
     
     if request.method == 'POST':
         form = OrderForm(request.POST)
@@ -324,18 +417,7 @@ def order_management(request):
             order.status = 'assigned'
             order.save()
             
-            # Create order items (you'll need to handle this from the form)
-            # This is a simplified version - you'll need to implement the order items logic
-            
-            # Send SMS to customer
-            try:
-                customer = order.customer
-                message = f"Hello {customer.user.get_full_name()}, your order has been generated. Total: ETB {order.total_amount}. Deadline: {order.deadline.strftime('%Y-%m-%d')}. Please visit your delivery spot with your NFC card."
-                # send_sms(customer.user.phone, message)  # Uncomment when SMS is configured
-                messages.success(request, f'Order created and SMS sent to {customer.user.phone}')
-            except Exception as e:
-                messages.warning(request, f'Order created but SMS failed: {str(e)}')
-            
+            # Your existing order creation logic here
             messages.success(request, 'Order created successfully!')
             return redirect('order_management')
     else:
@@ -345,19 +427,229 @@ def order_management(request):
         'orders': orders,
         'form': form,
         'products': products,
+        'agents': delivery_spots,  # Still called agents in template for now
     })
 
-from django.shortcuts import render, get_object_or_404, redirect
-from django.contrib.auth.decorators import login_required
-from django.http import JsonResponse
-from django.views.decorators.http import require_POST, require_GET
-from django.template.loader import render_to_string
-from django.db import transaction
-from django.contrib import messages
-from django.core.exceptions import ValidationError
-from .models import Customer, CustomUser, DeliverySpot, Woreda
-from .forms import CustomUserCreationForm, CustomerForm
-from .decorators import admin_required
+@login_required
+@admin_required
+def assign_order(request, order_id):
+    """Assign order to delivery agent"""
+    try:
+        order = Order.objects.get(id=order_id)
+        if order.status == 'pending':
+            order.status = 'assigned'
+            order.save()
+            messages.success(request, f'Order #{order.id} has been assigned successfully!')
+        else:
+            messages.warning(request, f'Order #{order.id} cannot be assigned in its current status.')
+    except Order.DoesNotExist:
+        messages.error(request, 'Order not found!')
+    
+    return redirect('order_management')
+@login_required
+@admin_required
+def delivery_spot_customers_api(request, delivery_spot_id):
+    """API endpoint to get customers for a specific delivery spot"""
+    try:
+        delivery_spot = DeliverySpot.objects.get(id=delivery_spot_id)
+        customers = Customer.objects.filter(delivery_spot=delivery_spot).select_related('user')
+        
+        customer_data = []
+        for customer in customers:
+            customer_data.append({
+                'id': customer.id,
+                'full_name': customer.user.get_full_name(),
+                'phone': customer.user.phone,
+                'address': f"{customer.sub_city}",
+                'house_number': customer.house_number
+            })
+        
+        return JsonResponse({
+            'success': True,
+            'customers': customer_data,
+            'delivery_spot_name': delivery_spot.name,
+            'customer_count': len(customer_data)
+        })
+    except DeliverySpot.DoesNotExist:
+        return JsonResponse({
+            'success': False,
+            'error': 'Delivery spot not found'
+        }, status=404)
+    except Exception as e:
+        return JsonResponse({
+            'success': False,
+            'error': str(e)
+        }, status=500)
+
+@login_required
+@admin_required
+def create_bulk_orders(request):
+    """Create orders for all customers under a specific delivery spot"""
+    if request.method == 'POST':
+        try:
+            print(f"=== CREATE BULK ORDERS STARTED ===")
+            
+            delivery_spot_id = request.POST.get('agent_id')
+            deadline = request.POST.get('deadline')
+            order_items_json = request.POST.get('order_items')
+            total_amount = request.POST.get('total_amount')
+            send_sms = True  # Always send SMS
+            
+            print(f"📦 Received data:")
+            print(f"   - delivery_spot_id: {delivery_spot_id}")
+            print(f"   - deadline: {deadline}")
+            print(f"   - order_items_json: {order_items_json}")
+            print(f"   - total_amount: {total_amount}")
+            print(f"   - send_sms: {send_sms}")
+            
+            # Validate required fields
+            if not all([delivery_spot_id, deadline, order_items_json]):
+                error_msg = f'Missing required fields: delivery_spot_id={delivery_spot_id}, deadline={deadline}, order_items_json={bool(order_items_json)}'
+                print(f"❌ {error_msg}")
+                return JsonResponse({
+                    'success': False,
+                    'error': error_msg
+                })
+            
+            delivery_spot = DeliverySpot.objects.get(id=delivery_spot_id)
+            order_items_data = json.loads(order_items_json)
+            
+            print(f"🏪 Delivery Spot: {delivery_spot.name}")
+            print(f"📋 Order Items: {len(order_items_data)} items")
+            
+            # Get customers for this delivery spot
+            customers = Customer.objects.filter(delivery_spot=delivery_spot).distinct()
+            print(f"👥 Customers found: {customers.count()}")
+            
+            if not customers.exists():
+                print(f"❌ No customers found for delivery spot")
+                return JsonResponse({
+                    'success': False,
+                    'error': 'No customers found for this delivery spot'
+                })
+            
+            created_orders = []
+            sms_results = []
+            
+            # Generate Amharic SMS message template
+            if send_sms:
+                print(f"📱 SMS is ENABLED - generating message")
+                sms_message = generate_amharic_sms_message(order_items_data, total_amount, delivery_spot.name, deadline)
+                print(f"📱 Generated SMS message: {sms_message[:100]}...")
+            else:
+                print(f"📱 SMS is DISABLED")
+            
+            # Create order for each customer
+            for customer in customers:
+                print(f"👤 Processing customer: {customer.user.get_full_name()} - {customer.user.phone}")
+                
+                # Create order with status 'assigned'
+                order = Order.objects.create(
+                    customer=customer,
+                    delivery_spot=delivery_spot,
+                    total_amount=total_amount,
+                    deadline=deadline,
+                    status='assigned'
+                )
+                
+                print(f"✅ Created order #{order.id} for {customer.user.get_full_name()}")
+                
+                # Create order items
+                for item_data in order_items_data:
+                    try:
+                        product = Product.objects.get(id=item_data['product_id'])
+                        OrderItem.objects.create(
+                            order=order,
+                            product=product,
+                            quantity=item_data['quantity'],
+                            unit_price=item_data['unit_price']
+                        )
+                        print(f"   📦 Added item: {product.name} x {item_data['quantity']}")
+                    except Product.DoesNotExist:
+                        print(f"   ❌ Product not found: {item_data['product_id']}")
+                        continue
+                
+                created_orders.append(order)
+                
+                # Send SMS if enabled
+                if send_sms:
+                    try:
+                        print(f"   📤 Sending SMS to {customer.user.phone}...")
+                        sms_sent = send_geezsms(customer.user.phone, sms_message)
+                        print(f"   📱 SMS result: {sms_sent}")
+                        
+                        sms_results.append({
+                            'customer': customer.user.get_full_name(),
+                            'phone': customer.user.phone,
+                            'success': sms_sent
+                        })
+                    except Exception as e:
+                        print(f"   ❌ SMS error for {customer.user.phone}: {e}")
+                        sms_results.append({
+                            'customer': customer.user.get_full_name(),
+                            'phone': customer.user.phone,
+                            'success': False,
+                            'error': str(e)
+                        })
+                else:
+                    print(f"   📱 SMS skipped (disabled)")
+            
+            # Prepare success message
+            success_message = f'Successfully created {len(created_orders)} orders for delivery spot {delivery_spot.name}'
+            
+            if send_sms:
+                successful_sms = sum(1 for result in sms_results if result['success'])
+                success_message += f' and sent {successful_sms}/{len(sms_results)} SMS notifications'
+                print(f"📊 SMS Summary: {successful_sms} successful out of {len(sms_results)}")
+            
+            print(f"✅ BULK ORDER CREATION COMPLETED: {success_message}")
+            
+            return JsonResponse({
+                'success': True,
+                'message': success_message,
+                'order_count': len(created_orders),
+                'sms_results': sms_results if send_sms else []
+            })
+            
+        except Exception as e:
+            print(f"💥 ERROR in create_bulk_orders: {e}")
+            import traceback
+            print(f"Traceback: {traceback.format_exc()}")
+            return JsonResponse({
+                'success': False,
+                'error': f'Unexpected error: {str(e)}'
+            })
+    
+    print(f"❌ Invalid request method: {request.method}")
+    return JsonResponse({'success': False, 'error': 'Invalid request method'})
+
+def generate_amharic_sms_message(order_items, total_amount, delivery_spot, deadline):
+    """Generate Amharic SMS message with order details"""
+    
+    # Build items list in Amharic
+    items_text = ""
+    for item in order_items:
+        items_text += f"› {item['product_name']} - {item['quantity']} {item['unit']}\n"
+    
+    message = f"""ውድ ደንበኛ፣
+
+አዲስ ትዕዛዝ ተጠናቅቋል።
+
+የትዕዛዝ ዝርዝር፡
+{items_text}
+የጠቅላላ ዋጋ፡ ETB {total_amount}
+የመረከብያ ቦታ፡ {delivery_spot}
+የመጨረሻ ቀን፡ {deadline}
+
+እባክዎ የእርስዎን NFC ካርድ በመያዝ ወደ መረከብያ ቦታ ይሂዱ።
+
+ለበለጠ መረጃ በዚህ ስልክ ቁጥር ይደውሉ።
+091010339
+እናመሰግናለን!"""
+    
+    return message
+
+
 
 @login_required
 @admin_required
@@ -809,7 +1101,7 @@ def delete_customer(request, customer_id):
             'message': f'Error deleting customer: {str(e)}'
         })
 
-@require_POST
+
 @login_required
 @admin_required
 def add_customer_ajax(request):
@@ -1166,7 +1458,18 @@ def delete_purchase(request, purchase_id):
 @login_required
 @admin_required
 def stock_report(request):
-    stocks = Stock.objects.select_related('product', 'delivery_spot').all().order_by('delivery_spot__name', 'product__name')
+    # Get all delivery spots for the filter
+    delivery_spots = DeliverySpot.objects.all().select_related('woreda', 'user')
+    
+    # Get selected delivery spot from filter
+    selected_spot_id = request.GET.get('delivery_spot')
+    
+    if selected_spot_id:
+        stocks = Stock.objects.filter(
+            delivery_spot_id=selected_spot_id
+        ).select_related('product', 'delivery_spot').order_by('product__name')
+    else:
+        stocks = Stock.objects.select_related('product', 'delivery_spot').all().order_by('delivery_spot__name', 'product__name')
     
     # Calculate summary statistics
     total_products = Product.objects.filter(is_active=True).count()
@@ -1176,6 +1479,8 @@ def stock_report(request):
     
     context = {
         'stocks': stocks,
+        'delivery_spots': delivery_spots,
+        'selected_spot_id': selected_spot_id,
         'total_products': total_products,
         'total_delivery_spots': total_delivery_spots,
         'low_stock_items': low_stock_items,
@@ -1185,7 +1490,94 @@ def stock_report(request):
     return render(request, 'core/admin/stock_report.html', context)
 
 
-
+@login_required
+@admin_required
+def view_transactions_api(request):
+    """API endpoint to get transactions for a specific product and delivery spot"""
+    try:
+        product_id = request.GET.get('product_id')
+        delivery_spot_id = request.GET.get('delivery_spot_id')
+        
+        if not product_id or not delivery_spot_id:
+            return JsonResponse({
+                'success': False,
+                'error': 'Product ID and Delivery Spot ID are required'
+            }, status=400)
+        
+        # Get order transactions (sales)
+        order_transactions = Transaction.objects.filter(
+            transaction_type='order',
+            order__orderitem__product_id=product_id,
+            delivery_spot_id=delivery_spot_id
+        ).select_related('order', 'order__customer__user').prefetch_related('order__orderitem_set')
+        
+        # Get purchase transactions
+        purchase_transactions = Transaction.objects.filter(
+            transaction_type='purchase',
+            purchase__product_id=product_id,
+            delivery_spot_id=delivery_spot_id
+        ).select_related('purchase', 'purchase__supplier')
+        
+        transactions_data = []
+        
+        # Process order transactions (sales)
+        for transaction in order_transactions:
+            # Find the specific order item for this product
+            order_item = None
+            for item in transaction.order.orderitem_set.all():
+                if item.product_id == int(product_id):
+                    order_item = item
+                    break
+            
+            if order_item:
+                transactions_data.append({
+                    'transaction_type': 'order',
+                    'amount': float(transaction.amount),
+                    'timestamp': transaction.timestamp.strftime("%b %d, %Y %H:%M"),
+                    'order_id': transaction.order.id,
+                    'customer_name': transaction.order.customer.user.get_full_name(),
+                    'quantity': float(order_item.quantity),
+                    'unit': order_item.product.unit,
+                    'unit_price': float(order_item.unit_price)
+                })
+        
+        # Process purchase transactions
+        for transaction in purchase_transactions:
+            transactions_data.append({
+                'transaction_type': 'purchase',
+                'amount': float(transaction.amount),
+                'timestamp': transaction.timestamp.strftime("%b %d, %Y %H:%M"),
+                'purchase_id': transaction.purchase.id,
+                'supplier_name': transaction.purchase.supplier.name,
+                'quantity': float(transaction.purchase.quantity),
+                'unit': transaction.purchase.product.unit,
+                'unit_price': float(transaction.purchase.unit_price)
+            })
+        
+        # Sort transactions by timestamp (newest first)
+        transactions_data.sort(key=lambda x: x['timestamp'], reverse=True)
+        
+        # Calculate summary
+        total_sales = sum(t['amount'] for t in transactions_data if t['transaction_type'] == 'order')
+        total_purchases = sum(t['amount'] for t in transactions_data if t['transaction_type'] == 'purchase')
+        net_revenue = total_sales - total_purchases
+        
+        return JsonResponse({
+            'success': True,
+            'transactions': transactions_data,
+            'summary': {
+                'total_sales': f"{total_sales:.2f}",
+                'total_purchases': f"{total_purchases:.2f}",
+                'net_revenue': f"{net_revenue:.2f}",
+                'transaction_count': len(transactions_data)
+            }
+        })
+        
+    except Exception as e:
+        return JsonResponse({
+            'success': False,
+            'error': f'Error loading transactions: {str(e)}'
+        }, status=500)
 @login_required
 @admin_required
 def order_report(request):
@@ -1267,6 +1659,7 @@ def nfc_verification(request):
                 'customer': customer,
                 'orders': active_orders,
                 'agent': agent,
+                'now': timezone.now(),  # Add this for deadline comparison
             }
             return render(request, 'core/agent/nfc_verification.html', context)
             
@@ -1275,59 +1668,209 @@ def nfc_verification(request):
     
     return render(request, 'core/agent/nfc_verification.html', {'agent': agent})
 
+# Add this debug view
+@login_required
+@agent_required
+def debug_url_test(request, order_id):
+    """Debug view to test if URL is working"""
+    print(f"=== DEBUG URL TEST ===")
+    print(f"Order ID: {order_id}")
+    print(f"User: {request.user}")
+    print(f"Method: {request.method}")
+    
+    return JsonResponse({
+        'debug': True,
+        'order_id': order_id,
+        'user': request.user.username,
+        'method': request.method,
+        'message': 'URL is working correctly!'
+    })
 @login_required
 @agent_required
 def complete_order(request, order_id):
-    agent = get_object_or_404(DeliverySpot, user=request.user)
-    order = get_object_or_404(Order, id=order_id, delivery_spot=agent, status='assigned')
+    print(f"=== COMPLETE ORDER VIEW CALLED ===")
+    print(f"Order ID: {order_id}")
+    print(f"User: {request.user.username}")
+    print(f"User Role: {request.user.role}")
+    print(f"Request Method: {request.method}")
+    print(f"Headers: {dict(request.headers)}")
     
-    if request.method == 'POST':
-        # Update order status
-        order.status = 'delivered'
-        order.delivered_at = timezone.now()
-        order.save()
+    try:
+        # Get the agent
+        agent = DeliverySpot.objects.get(user=request.user)
+        print(f"Agent: {agent.name}")
+        print(f"Agent ID: {agent.id}")
         
-        # Update stock (deduct items)
-        for order_item in order.orderitem_set.all():
+        # Try to get the order
+        try:
+            order = Order.objects.get(id=order_id, delivery_spot=agent, status='assigned')
+            print(f"Order found: #{order.id}")
+            print(f"Order Customer: {order.customer.user.get_full_name()}")
+            print(f"Order Status: {order.status}")
+            print(f"Order Delivery Spot: {order.delivery_spot.name}")
+            
+        except Order.DoesNotExist:
+            print(f"❌ ORDER NOT FOUND OR NOT ACCESSIBLE")
+            print(f"Looking for order_id={order_id}, delivery_spot={agent.id}, status=assigned")
+            
+            # Check what orders actually exist for this agent
+            agent_orders = Order.objects.filter(delivery_spot=agent)
+            print(f"Agent's orders: {list(agent_orders.values_list('id', 'status'))}")
+            
+            # Check if order exists at all
             try:
-                stock = Stock.objects.get(
-                    product=order_item.product,
-                    delivery_spot=agent
-                )
-                stock.quantity -= order_item.quantity
-                if stock.quantity < 0:
-                    stock.quantity = 0
-                stock.save()
-            except Stock.DoesNotExist:
-                # Create stock record if it doesn't exist (with zero quantity)
-                Stock.objects.create(
-                    product=order_item.product,
-                    delivery_spot=agent,
-                    quantity=0
-                )
+                order_exists = Order.objects.get(id=order_id)
+                print(f"Order exists but: delivery_spot={order_exists.delivery_spot.id}, status={order_exists.status}")
+            except Order.DoesNotExist:
+                print(f"Order {order_id} does not exist in database")
+            
+            if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
+                return JsonResponse({
+                    'success': False,
+                    'error': f'Order #{order_id} not found or not accessible to your delivery spot.'
+                }, status=404)
+            else:
+                messages.error(request, f'Order #{order_id} not found or not accessible.')
+                return redirect('nfc_verification')
         
-        # Create transaction record
-        Transaction.objects.create(
-            transaction_type='order',
-            order=order,
-            amount=order.total_amount,
-            delivery_spot=agent,
-            timestamp=timezone.now()
-        )
+        if request.method == 'POST':
+            print(f"✅ Processing POST request for order completion")
+            try:
+                with transaction.atomic():
+                    # Update order status
+                    order.status = 'delivered'
+                    order.delivered_at = timezone.now()
+                    order.save()
+                    print(f"✅ Order #{order.id} marked as delivered")
+                    
+                    # Update stock (deduct items)
+                    for order_item in order.orderitem_set.all():
+                        try:
+                            stock = Stock.objects.get(
+                                product=order_item.product,
+                                delivery_spot=agent
+                            )
+                            stock.quantity -= order_item.quantity
+                            if stock.quantity < 0:
+                                stock.quantity = 0
+                            stock.save()
+                            print(f"✅ Updated stock for {order_item.product.name}: -{order_item.quantity}")
+                        except Stock.DoesNotExist:
+                            # Create stock record if it doesn't exist (with zero quantity)
+                            Stock.objects.create(
+                                product=order_item.product,
+                                delivery_spot=agent,
+                                quantity=0
+                            )
+                            print(f"✅ Created stock record for {order_item.product.name}")
+                    
+                    # Create transaction record
+                    Transaction.objects.create(
+                        transaction_type='order',
+                        order=order,
+                        amount=order.total_amount,
+                        delivery_spot=agent,
+                        timestamp=timezone.now()
+                    )
+                    print(f"✅ Created transaction record")
+                    
+                    # Send SMS confirmation to customer in Amharic
+                    customer_phone = order.customer.user.phone
+                    sms_message = generate_delivery_confirmation_sms(order)
+                    
+                    print(f"📱 Attempting to send SMS to {customer_phone}")
+                    sms_sent = send_geezsms(customer_phone, sms_message)
+                    print(f"📱 SMS sent: {sms_sent}")
+                    
+                    # Return JSON response
+                    response_data = {
+                        'success': True,
+                        'message': f'Order #{order.id} marked as delivered successfully! SMS {"sent" if sms_sent else "failed to send"}.',
+                        'sms_sent': sms_sent,
+                        'order_id': order.id
+                    }
+                    print(f"✅ Returning success response: {response_data}")
+                    
+                    return JsonResponse(response_data)
+                    
+            except Exception as e:
+                error_msg = f'Error completing order: {str(e)}'
+                print(f"❌ ERROR in order completion: {error_msg}")
+                import traceback
+                print(f"Traceback: {traceback.format_exc()}")
+                
+                return JsonResponse({
+                    'success': False,
+                    'error': error_msg
+                }, status=500)
         
-        messages.success(request, f'Order #{order.id} marked as delivered successfully!')
-        return redirect('agent_orders')
+        else:
+            # GET request
+            print(f"⚠️ GET request received, returning 405")
+            if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
+                return JsonResponse({
+                    'success': False,
+                    'error': 'Invalid request method. Use POST.'
+                }, status=405)
+            
+            # For non-AJAX GET requests, show the confirmation page
+            order_items = order.orderitem_set.select_related('product').all()
+            
+            context = {
+                'order': order,
+                'order_items': order_items,
+                'agent': agent,
+            }
+            return render(request, 'core/agent/complete_order.html', context)
+            
+    except DeliverySpot.DoesNotExist:
+        print(f"❌ AGENT PROFILE NOT FOUND for user {request.user}")
+        if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
+            return JsonResponse({
+                'success': False,
+                'error': 'Delivery spot profile not found.'
+            }, status=404)
+        else:
+            messages.error(request, "Delivery spot profile not found.")
+            return redirect('dashboard')
     
-    # Get order items for confirmation page
-    order_items = order.orderitem_set.select_related('product').all()
+    except Exception as e:
+        print(f"❌ UNEXPECTED ERROR: {str(e)}")
+        import traceback
+        print(f"Traceback: {traceback.format_exc()}")
+        
+        if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
+            return JsonResponse({
+                'success': False,
+                'error': f'Unexpected error: {str(e)}'
+            }, status=500)
+        else:
+            messages.error(request, f'Unexpected error: {str(e)}')
+            return redirect('nfc_verification')
+def generate_delivery_confirmation_sms(order):
+    """Generate Amharic SMS message for delivery confirmation"""
     
-    context = {
-        'order': order,
-        'order_items': order_items,
-        'agent': agent,
-    }
-    return render(request, 'core/agent/complete_order.html', context)
+    # Build items list in Amharic
+    items_text = ""
+    for item in order.orderitem_set.all():
+        items_text += f"› {item.product.name} - {item.quantity} {item.product.get_unit_display()}\n"
+    
+    message = f"""ውድ ደንበኛ ሆይ,
 
+የእርስዎ ትዕዛዝ በተሳካ ሁኔታ ተጠናቅቋል!
+
+የትዕዛዝ ዝርዝር፡
+{items_text}
+ጠቅላላ ዋጋ፡ ETB {order.total_amount}
+የተረከቡበት ቀን፡ {timezone.now().strftime("%b %d, %Y %H:%M")}
+
+እናመሰግናለን ለእርስዎ ታማኝነት!
+ለበለጠ መረጃ በዚህ ስልክ ቁጥር ይደውሉ።
+091010339
+
+እንደገና እንገናኝ!"""
+    
+    return message
 @login_required
 @agent_required
 def order_history(request):

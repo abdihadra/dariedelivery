@@ -39,134 +39,137 @@
                 </div>
             </div>
 
-            <div class="table-responsive">
-                <table class="table table-hover" id="ordersTable">
-                    <thead>
-                        <tr>
-                            <th>Order ID</th>
-                            <th>Customer</th>
-                            <th>Delivery Spot</th>
-                            <th>Total Amount</th>
-                            <th>Status</th>
-                            <th>Created Date</th>
-                            <th>Deadline</th>
-                            <th>Actions</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {% for order in orders %}
-                        <tr data-status="{{ order.status }}" data-date="{{ order.created_at|date:'Y-m-d' }}">
-                            <td>#{{ order.id }}</td>
-                            <td>
-                                <strong>{{ order.customer.user.get_full_name }}</strong><br>
-                                <small class="text-muted">{{ order.customer.user.phone }}</small>
-                            </td>
-                            <td>{{ order.delivery_spot.name }}</td>
-                            <td>ETB {{ order.total_amount }}</td>
-                            <td>
-                                <span class="badge bg-{% if order.status == 'delivered' %}success{% elif order.status == 'pending' %}warning{% elif order.status == 'cancelled' %}danger{% else %}info{% endif %}">
-                                    {{ order.get_status_display }}
-                                </span>
-                            </td>
-                            <td>{{ order.created_at|date:"M d, Y" }}</td>
-                            <td>{{ order.deadline|date:"M d, Y" }}</td>
-                            <td>
-                                <div class="btn-group btn-group-sm">
-                                    <button class="btn btn-outline-primary" data-bs-toggle="modal" 
-                                            data-bs-target="#orderDetailsModal{{ order.id }}">
-                                        <i class="fas fa-eye"></i>
-                                    </button>
-                                    {% if order.status == 'pending' %}
-                                    <a href="{% url 'assign_order' order.id %}" class="btn btn-outline-success">
-                                        <i class="fas fa-paper-plane"></i>
-                                    </a>
-                                    {% endif %}
-                                    <a href="#" class="btn btn-outline-danger">
-                                        <i class="fas fa-times"></i>
-                                    </a>
-                                </div>
-                            </td>
-                        </tr>
+           <div class="table-responsive">
+    <table class="table table-hover" id="ordersTable">
+        <thead>
+            <tr>
+                <th>Order ID</th>
+                <th>Customer</th>
+                <th>Delivery Spot</th>
+                <th>Total Amount</th>
+                <th>Status</th>
+                <th>Created Date</th>
+                <th>Deadline</th>
+                <th>Actions</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for order in orders %}
+            <tr data-status="{{ order.status }}" data-date="{{ order.created_at|date:'Y-m-d' }}">
+                <td>#{{ order.id }}</td>
+                <td>
+                    <strong>{{ order.customer.user.get_full_name }}</strong><br>
+                    <small class="text-muted">{{ order.customer.user.phone }}</small>
+                </td>
+                <td>{{ order.delivery_spot.name }}</td>
+                <td>ETB {{ order.total_amount }}</td>
+                <td>
+                    <span class="badge bg-{% if order.status == 'delivered' %}success{% elif order.status == 'pending' %}warning{% elif order.status == 'cancelled' %}danger{% else %}info{% endif %}">
+                        {{ order.get_status_display }}
+                    </span>
+                </td>
+                <td>{{ order.created_at|date:"M d, Y" }}</td>
+                <td>{{ order.deadline|date:"M d, Y" }}</td>
+                <td>
+                    <div class="btn-group btn-group-sm">
+                        <button class="btn btn-outline-primary" data-bs-toggle="modal" 
+                                data-bs-target="#orderDetailsModal{{ order.id }}">
+                            <i class="fas fa-eye"></i>
+                        </button>
+                        {% if order.status == 'pending' %}
+                        <button class="btn btn-outline-success assign-order-btn" data-order-id="{{ order.id }}">
+                            <i class="fas fa-paper-plane"></i>
+                        </button>
+                        {% endif %}
+                        <button class="btn btn-outline-danger delete-order-btn" data-order-id="{{ order.id }}">
+                            <i class="fas fa-times"></i>
+                        </button>
+                    </div>
+                </td>
+            </tr>
+            {% empty %}
+            <tr>
+                <td colspan="8" class="text-center">No orders found</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
 
-                        <!-- Order Details Modal -->
-                        <div class="modal fade" id="orderDetailsModal{{ order.id }}" tabindex="-1">
-                            <div class="modal-dialog modal-lg">
-                                <div class="modal-content">
-                                    <div class="modal-header">
-                                        <h5 class="modal-title">Order Details #{{ order.id }}</h5>
-                                        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-                                    </div>
-                                    <div class="modal-body">
-                                        <div class="row mb-4">
-                                            <div class="col-md-6">
-                                                <h6>Customer Information</h6>
-                                                <p><strong>Name:</strong> {{ order.customer.user.get_full_name }}</p>
-                                                <p><strong>Phone:</strong> {{ order.customer.user.phone }}</p>
-                                                <p><strong>Address:</strong> {{ order.customer.sub_city }}, {{ order.customer.woreda.name }}</p>
-                                                <p><strong>House No:</strong> {{ order.customer.house_number }}</p>
-                                            </div>
-                                            <div class="col-md-6">
-                                                <h6>Order Information</h6>
-                                                <p><strong>Delivery Spot:</strong> {{ order.delivery_spot.name }}</p>
-                                                <p><strong>Status:</strong> 
-                                                    <span class="badge bg-{% if order.status == 'delivered' %}success{% elif order.status == 'pending' %}warning{% else %}info{% endif %}">
-                                                        {{ order.get_status_display }}
-                                                    </span>
-                                                </p>
-                                                <p><strong>Created:</strong> {{ order.created_at|date:"M d, Y H:i" }}</p>
-                                                <p><strong>Deadline:</strong> {{ order.deadline|date:"M d, Y" }}</p>
-                                            </div>
-                                        </div>
-
-                                        <h6>Order Items</h6>
-                                        <div class="table-responsive">
-                                            <table class="table table-bordered">
-                                                <thead>
-                                                    <tr>
-                                                        <th>Product</th>
-                                                        <th>Quantity</th>
-                                                        <th>Unit Price</th>
-                                                        <th>Total</th>
-                                                    </tr>
-                                                </thead>
-                                                <tbody>
-                                                    {% for item in order.orderitem_set.all %}
-                                                    <tr>
-                                                        <td>{{ item.product.name }}</td>
-                                                        <td>{{ item.quantity }} {{ item.product.unit }}</td>
-                                                        <td>ETB {{ item.unit_price }}</td>
-                                                        <td>ETB {{ item.quantity|floatformat:2|default:0|add:item.unit_price|floatformat:2 }}</td>
-                                                    </tr>
-                                                    {% endfor %}
-                                                </tbody>
-                                                <tfoot>
-                                                    <tr>
-                                                        <th colspan="3" class="text-end">Grand Total:</th>
-                                                        <th>ETB {{ order.total_amount }}</th>
-                                                    </tr>
-                                                </tfoot>
-                                            </table>
-                                        </div>
-                                    </div>
-                                    <div class="modal-footer">
-                                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
-                                        {% if order.status == 'pending' %}
-                                        <a href="{% url 'assign_order' order.id %}" class="btn btn-primary-custom">
-                                            Assign to Agent
-                                        </a>
-                                        {% endif %}
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                        {% empty %}
-                        <tr>
-                            <td colspan="8" class="text-center">No orders found</td>
-                        </tr>
-                        {% endfor %}
-                    </tbody>
-                </table>
+<!-- Order Details Modals - MOVED OUTSIDE the table -->
+{% for order in orders %}
+<!-- Order Details Modal -->
+<div class="modal fade" id="orderDetailsModal{{ order.id }}" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Order Details #{{ order.id }}</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
             </div>
+            <div class="modal-body">
+                <div class="row mb-4">
+                    <div class="col-md-6">
+                        <h6>Customer Information</h6>
+                        <p><strong>Name:</strong> {{ order.customer.user.get_full_name }}</p>
+                        <p><strong>Phone:</strong> {{ order.customer.user.phone }}</p>
+                        <p><strong>Address:</strong> {{ order.customer.sub_city }}, {{ order.customer.woreda.name }}</p>
+                        <p><strong>House No:</strong> {{ order.customer.house_number }}</p>
+                    </div>
+                    <div class="col-md-6">
+                        <h6>Order Information</h6>
+                        <p><strong>Delivery Spot:</strong> {{ order.delivery_spot.name }}</p>
+                        <p><strong>Status:</strong> 
+                            <span class="badge bg-{% if order.status == 'delivered' %}success{% elif order.status == 'pending' %}warning{% else %}info{% endif %}">
+                                {{ order.get_status_display }}
+                            </span>
+                        </p>
+                        <p><strong>Created:</strong> {{ order.created_at|date:"M d, Y H:i" }}</p>
+                        <p><strong>Deadline:</strong> {{ order.deadline|date:"M d, Y" }}</p>
+                    </div>
+                </div>
+
+                <h6>Order Items</h6>
+                <div class="table-responsive">
+                    <table class="table table-bordered">
+                        <thead>
+                            <tr>
+                                <th>Product</th>
+                                <th>Quantity</th>
+                                <th>Unit Price</th>
+                                <th>Total</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for item in order.orderitem_set.all %}
+                            <tr>
+                                <td>{{ item.product.name }}</td>
+                                <td>{{ item.quantity }} {{ item.product.unit }}</td>
+                                <td>ETB {{ item.unit_price }}</td>
+                                <td>ETB {{ item.total_price }}</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                        <tfoot>
+                            <tr>
+                                <th colspan="3" class="text-end">Grand Total:</th>
+                                <th>ETB {{ order.total_amount }}</th>
+                            </tr>
+                        </tfoot>
+                    </table>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+                {% if order.status == 'pending' %}
+                <button class="btn btn-primary-custom assign-order-btn" data-order-id="{{ order.id }}">
+                    Assign to Agent
+                </button>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endfor %}
         </div>
     </div>
 </div>
@@ -179,16 +182,21 @@
                 <h5 class="modal-title">Create New Order</h5>
                 <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
             </div>
-            <form method="post">
+            <form method="post" id="orderForm">
                 {% csrf_token %}
                 <div class="modal-body">
                     <div class="row">
                         <div class="col-md-6">
-                            <div class="mb-3">
-                                <label class="form-label">Customer</label>
-                                {{ form.customer }}
-                            </div>
-                        </div>
+    <div class="mb-3">
+        <label class="form-label">Select Delivery Spot</label>
+        <select name="agent" class="form-control" id="agentSelect" required>
+            <option value="">Select Delivery Spot</option>
+            {% for agent in agents %}
+            <option value="{{ agent.id }}">{{ agent.name }} - {{ agent.user.get_full_name }}</option>
+            {% endfor %}
+        </select>
+    </div>
+</div>
                         <div class="col-md-6">
                             <div class="mb-3">
                                 <label class="form-label">Delivery Spot</label>
@@ -197,25 +205,34 @@
                         </div>
                     </div>
                     <div class="mb-3">
-                        <label class="form-label">Deadline</label>
-                        {{ form.deadline }}
+    <label class="form-label">Deadline</label>
+    <input type="datetime-local" class="form-control" name="deadline" required>
+</div>
+                    
+                    <div class="mb-3">
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" name="send_sms" id="sendSMS" checked>
+                            <label class="form-check-label" for="sendSMS">
+                                Send SMS notification to customers (Amharic)
+                            </label>
+                        </div>
                     </div>
                     
                     <h6 class="mt-4 mb-3">Order Items</h6>
                     <div id="orderItems">
                         <div class="order-item row mb-3">
                             <div class="col-md-5">
-                                <select name="product" class="form-select" required>
+                                <select name="product" class="form-select product-select" required>
                                     <option value="">Select Product</option>
                                     {% for product in products %}
-                                    <option value="{{ product.id }}" data-price="{{ product.price }}">
+                                    <option value="{{ product.id }}" data-price="{{ product.price }}" data-unit="{{ product.unit }}">
                                         {{ product.name }} - ETB {{ product.price }}/{{ product.unit }}
                                     </option>
                                     {% endfor %}
                                 </select>
                             </div>
                             <div class="col-md-4">
-                                <input type="number" name="quantity" class="form-control" placeholder="Quantity" step="0.01" min="0.01" required>
+                                <input type="number" name="quantity" class="form-control quantity-input" placeholder="Quantity" step="0.01" min="0.01" required>
                             </div>
                             <div class="col-md-2">
                                 <span class="item-total">ETB 0.00</span>
@@ -235,10 +252,16 @@
                     <div class="mt-3 p-3 bg-light rounded">
                         <strong>Grand Total: </strong><span id="grandTotal">ETB 0.00</span>
                     </div>
+                    
+                    <!-- Customer Preview -->
+                    <div class="mt-3 p-3 bg-light rounded" id="customerPreview" style="display: none;">
+                        <h6>Customers who will receive this order:</h6>
+                        <div id="customerList"></div>
+                    </div>
                 </div>
                 <div class="modal-footer">
                     <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
-                    <button type="submit" class="btn btn-primary-custom">Create Order</button>
+                    <button type="submit" class="btn btn-primary-custom" id="createOrderBtn">Create Orders</button>
                 </div>
             </form>
         </div>
@@ -257,10 +280,53 @@ document.addEventListener('DOMContentLoaded', function() {
     const orderItems = document.getElementById('orderItems');
     const addItemBtn = document.getElementById('addItem');
     const grandTotalEl = document.getElementById('grandTotal');
+    const agentSelect = document.getElementById('agentSelect');
+    const customerPreview = document.getElementById('customerPreview');
+    const customerList = document.getElementById('customerList');
+    const createOrderBtn = document.getElementById('createOrderBtn');
+
+    // Fetch customers when delivery spot is selected
+    agentSelect.addEventListener('change', function() {
+        const deliverySpotId = this.value;
+        if (deliverySpotId) {
+            fetch(`/api/delivery-spot-customers/${deliverySpotId}/`)
+                .then(response => {
+                    if (!response.ok) {
+                        throw new Error('Network response was not ok');
+                    }
+                    return response.json();
+                })
+                .then(data => {
+                    if (data.success && data.customers && data.customers.length > 0) {
+                        customerList.innerHTML = '';
+                        data.customers.forEach(customer => {
+                            const customerDiv = document.createElement('div');
+                            customerDiv.className = 'customer-item mb-2 p-2 border rounded';
+                            customerDiv.innerHTML = `
+                                <strong>${customer.full_name}</strong><br>
+                                <small class="text-muted">${customer.phone}</small>
+                            `;
+                            customerList.appendChild(customerDiv);
+                        });
+                        customerPreview.style.display = 'block';
+                    } else {
+                        customerList.innerHTML = '<div class="text-muted">No customers found</div>';
+                        customerPreview.style.display = 'block';
+                    }
+                })
+                .catch(error => {
+                    console.error('Error fetching customers:', error);
+                    customerList.innerHTML = '<div class="text-danger">Error loading customers</div>';
+                    customerPreview.style.display = 'block';
+                });
+        } else {
+            customerPreview.style.display = 'none';
+        }
+    });
 
     function calculateItemTotal(item) {
-        const productSelect = item.querySelector('select[name="product"]');
-        const quantityInput = item.querySelector('input[name="quantity"]');
+        const productSelect = item.querySelector('.product-select');
+        const quantityInput = item.querySelector('.quantity-input');
         const totalSpan = item.querySelector('.item-total');
         
         const price = productSelect.selectedOptions[0]?.dataset.price || 0;
@@ -283,33 +349,115 @@ document.addEventListener('DOMContentLoaded', function() {
 
     function addOrderItem() {
         const newItem = orderItems.firstElementChild.cloneNode(true);
-        newItem.querySelector('select').value = '';
-        newItem.querySelector('input').value = '';
+        newItem.querySelector('.product-select').value = '';
+        newItem.querySelector('.quantity-input').value = '';
         newItem.querySelector('.item-total').textContent = 'ETB 0.00';
         orderItems.appendChild(newItem);
         
         // Add event listeners to new item
-        newItem.querySelector('select').addEventListener('change', () => calculateItemTotal(newItem));
-        newItem.querySelector('input').addEventListener('input', () => calculateItemTotal(newItem));
+        newItem.querySelector('.product-select').addEventListener('change', () => calculateItemTotal(newItem));
+        newItem.querySelector('.quantity-input').addEventListener('input', () => calculateItemTotal(newItem));
         newItem.querySelector('.remove-item').addEventListener('click', () => {
             newItem.remove();
             calculateGrandTotal();
         });
     }
 
+    // Form submission
+    document.getElementById('orderForm').addEventListener('submit', async function(e) {
+        e.preventDefault();
+        
+        const deliverySpotId = agentSelect.value;
+        const sendSMS = document.getElementById('sendSMS').checked;
+        
+        if (!deliverySpotId) {
+            alert('Please select a delivery spot');
+            return;
+        }
+
+        // Collect order items
+        const orderItemsData = [];
+        let totalAmount = 0;
+        
+        document.querySelectorAll('.order-item').forEach(item => {
+            const productSelect = item.querySelector('.product-select');
+            const quantityInput = item.querySelector('.quantity-input');
+            
+            if (productSelect.value && quantityInput.value) {
+                const productOption = productSelect.selectedOptions[0];
+                const itemTotal = parseFloat(productOption.dataset.price) * parseFloat(quantityInput.value);
+                
+                orderItemsData.push({
+                    product_id: productSelect.value,
+                    product_name: productOption.text.split(' - ')[0],
+                    quantity: quantityInput.value,
+                    unit_price: productOption.dataset.price,
+                    unit: productOption.dataset.unit,
+                    total: itemTotal
+                });
+                
+                totalAmount += itemTotal;
+            }
+        });
+
+        if (orderItemsData.length === 0) {
+            alert('Please add at least one order item');
+            return;
+        }
+
+        createOrderBtn.disabled = true;
+        createOrderBtn.innerHTML = '<i class="fas fa-spinner fa-spin me-2"></i>Creating Orders...';
+
+        try {
+            const formData = new FormData();
+            formData.append('agent_id', deliverySpotId); // Still called agent_id for compatibility
+            formData.append('delivery_spot', document.querySelector('select[name="delivery_spot"]').value);
+            formData.append('deadline', document.querySelector('input[name="deadline"]').value);
+            formData.append('order_items', JSON.stringify(orderItemsData));
+            formData.append('total_amount', totalAmount.toFixed(2));
+            formData.append('send_sms', sendSMS);
+            formData.append('csrfmiddlewaretoken', '{{ csrf_token }}');
+
+            // Submit the order
+            const response = await fetch('{% url "create_bulk_orders" %}', {
+                method: 'POST',
+                body: formData
+            });
+
+            const result = await response.json();
+            
+            if (result.success) {
+                alert(result.message);
+                
+                // Close modal and reload page
+                const modal = bootstrap.Modal.getInstance(document.getElementById('addOrderModal'));
+                modal.hide();
+                setTimeout(() => location.reload(), 1000);
+            } else {
+                alert('Error creating orders: ' + (result.error || 'Unknown error'));
+            }
+        } catch (error) {
+            console.error('Error:', error);
+            alert('Error creating orders. Please try again.');
+        } finally {
+            createOrderBtn.disabled = false;
+            createOrderBtn.innerHTML = 'Create Orders';
+        }
+    });
+
     // Event listeners
     addItemBtn.addEventListener('click', addOrderItem);
     
     document.querySelectorAll('.order-item').forEach(item => {
-        item.querySelector('select').addEventListener('change', () => calculateItemTotal(item));
-        item.querySelector('input').addEventListener('input', () => calculateItemTotal(item));
+        item.querySelector('.product-select').addEventListener('change', () => calculateItemTotal(item));
+        item.querySelector('.quantity-input').addEventListener('input', () => calculateItemTotal(item));
         item.querySelector('.remove-item').addEventListener('click', () => {
             item.remove();
             calculateGrandTotal();
         });
     });
 
-    // Filter functionality
+    // Filter functionality (your existing code)
     const statusFilter = document.getElementById('statusFilter');
     const dateFromFilter = document.getElementById('dateFromFilter');
     const dateToFilter = document.getElementById('dateToFilter');

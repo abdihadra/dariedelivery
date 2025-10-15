@@ -420,6 +420,11 @@ class CustomerModal {
 
         // Load the add customer form
         const modalBody = modalContent.querySelector('.custom-modal-body');
+        this.loadAddCustomerForm(modalBody, saveBtn, overlay);
+    }
+
+    // Load Add Customer Form
+    loadAddCustomerForm(modalBody, saveBtn, overlay) {
         modalBody.innerHTML = `
             <form id="addCustomerForm" enctype="multipart/form-data">
                 {% csrf_token %}
@@ -430,47 +435,47 @@ class CustomerModal {
                         <div class="col-md-6">
                             <div class="mb-3">
                                 <label class="form-label">Username *</label>
-                                {{ user_form.username }}
+                                <input type="text" name="username" class="form-control" required maxlength="150">
                             </div>
                             <div class="mb-3">
                                 <label class="form-label">Email</label>
-                                {{ user_form.email }}
+                                <input type="email" name="email" class="form-control">
                             </div>
                             <div class="mb-3">
                                 <label class="form-label">First Name *</label>
-                                {{ user_form.first_name }}
+                                <input type="text" name="first_name" class="form-control" required>
                             </div>
                         </div>
                         <div class="col-md-6">
                             <div class="mb-3">
                                 <label class="form-label">Last Name *</label>
-                                {{ user_form.last_name }}
+                                <input type="text" name="last_name" class="form-control" required>
                             </div>
                             <div class="mb-3">
                                 <label class="form-label">Phone *</label>
-                                {{ user_form.phone }}
+                                <input type="text" name="phone" class="form-control" required>
                             </div>
                             <div class="mb-3">
                                 <label class="form-label">Password *</label>
-                                {{ user_form.password1 }}
+                                <input type="password" name="password1" class="form-control" required>
                             </div>
                         </div>
                     </div>
                     
                     <div class="row">
-    <div class="col-md-12">
-        <div class="photo-upload-area" id="photoUploadArea">
-            <div class="photo-preview-container">
-                <div class="photo-placeholder">
-                    <i class="fas fa-camera"></i>
-                </div>
-            </div>
-            <label class="form-label">Profile Photo</label>
-            {{ user_form.photo }}
-            <small class="form-text text-muted">Click to upload profile photo (optional)</small>
-        </div>
-    </div>
-</div>
+                        <div class="col-md-12">
+                            <div class="photo-upload-area" id="photoUploadArea">
+                                <div class="photo-preview-container">
+                                    <div class="photo-placeholder">
+                                        <i class="fas fa-camera"></i>
+                                    </div>
+                                </div>
+                                <label class="form-label">Profile Photo</label>
+                                <input type="file" name="photo" class="form-control" accept="image/*" id="id_photo">
+                                <small class="form-text text-muted">Click to upload profile photo (optional)</small>
+                            </div>
+                        </div>
+                    </div>
                 </div>
 
                 <div class="form-section">
@@ -479,12 +484,16 @@ class CustomerModal {
                         <div class="col-md-6">
                             <div class="mb-3">
                                 <label class="form-label">Customer Type *</label>
-                                {{ customer_form.customer_type }}
+                                <select name="customer_type" class="form-control" required id="id_customer_type">
+                                    <option value="">Select Type</option>
+                                    <option value="household">Household</option>
+                                    <option value="service_provider">Service Provider</option>
+                                </select>
                             </div>
                             <div class="mb-3">
                                 <label class="form-label">NFC ID *</label>
                                 <div class="input-group">
-                                    {{ customer_form.nfc_id }}
+                                    <input type="text" name="nfc_id" class="form-control" required id="id_nfc_id">
                                     <button type="button" class="btn btn-outline-secondary" id="generateNfcBtn">
                                         <i class="fas fa-sync"></i>
                                     </button>
@@ -494,11 +503,11 @@ class CustomerModal {
                         <div class="col-md-6">
                             <div class="mb-3">
                                 <label class="form-label">House Number *</label>
-                                {{ customer_form.house_number }}
+                                <input type="text" name="house_number" class="form-control" required>
                             </div>
                             <div class="mb-3" id="familySizeField">
                                 <label class="form-label">Family Size</label>
-                                {{ customer_form.family_size }}
+                                <input type="number" name="family_size" class="form-control" min="1">
                             </div>
                         </div>
                     </div>
@@ -510,19 +519,19 @@ class CustomerModal {
                             <div class="col-md-4">
                                 <div class="mb-3">
                                     <label class="form-label">TIN Number</label>
-                                    {{ customer_form.tin }}
+                                    <input type="text" name="tin" class="form-control">
                                 </div>
                             </div>
                             <div class="col-md-4">
                                 <div class="mb-3">
                                     <label class="form-label">License Number</label>
-                                    {{ customer_form.license_number }}
+                                    <input type="text" name="license_number" class="form-control">
                                 </div>
                             </div>
                             <div class="col-md-4">
                                 <div class="mb-3">
                                     <label class="form-label">Field of Work</label>
-                                    {{ customer_form.field_of_work }}
+                                    <input type="text" name="field_of_work" class="form-control">
                                 </div>
                             </div>
                         </div>
@@ -568,11 +577,11 @@ class CustomerModal {
                             <div class="row g-3">
                                 <div class="col-md-5">
                                     <label class="form-label">Latitude</label>
-                                    {{ customer_form.latitude }}
+                                    <input type="number" name="latitude" class="form-control" step="any" required id="id_latitude">
                                 </div>
                                 <div class="col-md-5">
                                     <label class="form-label">Longitude</label>
-                                    {{ customer_form.longitude }}
+                                    <input type="number" name="longitude" class="form-control" step="any" required id="id_longitude">
                                 </div>
                                 <div class="col-md-2 d-flex align-items-end">
                                     <button type="button" class="btn btn-outline-primary w-100" id="getCurrentLocationBtn">
@@ -596,20 +605,34 @@ class CustomerModal {
         // Setup form submission
         saveBtn.addEventListener('click', () => {
             const form = modalBody.querySelector('#addCustomerForm');
-            this.submitAddForm(form, saveBtn, overlay);
+            if (this.validateForm(form)) {
+                this.submitAddForm(form, saveBtn, overlay);
+            }
         });
     }
 
     // Initialize Add Form Controls
     initAddFormControls(container) {
-        // NFC Generation
-        const generateNfcBtn = container.querySelector('#generateNfcBtn');
+        // NFC Generation - Generate initial NFC ID
         const nfcField = container.querySelector('#id_nfc_id');
-        if (generateNfcBtn && nfcField) {
+        const generateNfcBtn = container.querySelector('#generateNfcBtn');
+        if (nfcField && generateNfcBtn) {
+            // Generate initial NFC ID
+            const initialNfc = 'NFC' + Math.random().toString(36).substr(2, 9).toUpperCase();
+            nfcField.value = initialNfc;
+            
             generateNfcBtn.addEventListener('click', () => {
                 const randomNfc = 'NFC' + Math.random().toString(36).substr(2, 9).toUpperCase();
                 nfcField.value = randomNfc;
             });
+        }
+
+        // Set default coordinates (Addis Ababa coordinates)
+        const latField = container.querySelector('#id_latitude');
+        const lngField = container.querySelector('#id_longitude');
+        if (latField && lngField && !latField.value) {
+            latField.value = '9.0054';
+            lngField.value = '38.7636';
         }
 
         // Woreda and Sub City handling
@@ -651,7 +674,7 @@ class CustomerModal {
                 if (file) {
                     const reader = new FileReader();
                     reader.onload = function(e) {
-                        photoPreview.innerHTML = `<img src="${e.target.result}" class="photo-preview" alt="Preview">`;
+                        photoPreview.innerHTML = '<img src="' + e.target.result + '" class="photo-preview" alt="Preview">';
                     };
                     reader.readAsDataURL(file);
                 }
@@ -742,28 +765,67 @@ class CustomerModal {
         });
     }
 
+    // Validate form before submission
+    validateForm(form) {
+        const requiredFields = form.querySelectorAll('[required]');
+        let isValid = true;
+        const errors = [];
+        
+        requiredFields.forEach(field => {
+            if (!field.value.trim()) {
+                isValid = false;
+                field.classList.add('is-invalid');
+                errors.push(field.name);
+            } else {
+                field.classList.remove('is-invalid');
+            }
+        });
+        
+        if (!isValid) {
+            this.showAlert('error', 'Please fill in all required fields');
+        }
+        
+        return isValid;
+    }
+
     // Submit Add Form
     submitAddForm(form, saveBtn, overlay) {
         const originalText = saveBtn.innerHTML;
         saveBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Saving...';
         saveBtn.disabled = true;
         
+        // Create FormData and append all form fields
         const formData = new FormData(form);
+        
+        console.log('FormData contents:');
+        for (let pair of formData.entries()) {
+            console.log(pair[0] + ': ' + pair[1]);
+        }
         
         const xhr = new XMLHttpRequest();
         xhr.open('POST', '{% url "add_customer_ajax" %}');
         xhr.setRequestHeader('X-Requested-With', 'XMLHttpRequest');
-        xhr.setRequestHeader('X-CSRFToken', form.querySelector('[name=csrfmiddlewaretoken]').value);
         
         xhr.onload = () => {
+            console.log('Response status:', xhr.status);
+            console.log('Response text:', xhr.responseText);
+            
             if (xhr.status === 200) {
-                const response = JSON.parse(xhr.responseText);
-                if (response.success) {
-                    this.showAlert('success', response.message);
-                    document.body.removeChild(overlay);
-                    this.addCustomerRow(response.customer);
-                } else {
-                    this.showAlert('error', response.message || 'Error adding customer');
+                try {
+                    const response = JSON.parse(xhr.responseText);
+                    if (response.success) {
+                        this.showAlert('success', response.message);
+                        document.body.removeChild(overlay);
+                        this.addCustomerRow(response.customer);
+                    } else {
+                        this.showAlert('error', response.message || 'Error adding customer');
+                        if (response.errors) {
+                            console.log('Form errors:', response.errors);
+                        }
+                    }
+                } catch (e) {
+                    console.error('Error parsing response:', e);
+                    this.showAlert('error', 'Error processing response');
                 }
             } else {
                 this.showAlert('error', 'Error adding customer. Please try again.');
@@ -773,6 +835,7 @@ class CustomerModal {
         };
         
         xhr.onerror = () => {
+            console.error('XHR error occurred');
             this.showAlert('error', 'Network error occurred. Please check your connection.');
             saveBtn.innerHTML = originalText;
             saveBtn.disabled = false;
@@ -781,7 +844,7 @@ class CustomerModal {
         xhr.send(formData);
     }
 
-    // Add this missing method
+    // Add customer row to table
     addCustomerRow(customerData) {
         const tbody = document.getElementById('customers-tbody');
         const noCustomersRow = document.getElementById('no-customers-row');
@@ -792,13 +855,13 @@ class CustomerModal {
         
         let photoHtml = '';
         if (customerData.photo_url) {
-            photoHtml = `<img src="${customerData.photo_url}" alt="${customerData.full_name}" class="rounded-circle me-3" style="width: 40px; height: 40px; object-fit: cover;">`;
+            photoHtml = '<img src="' + customerData.photo_url + '" alt="' + customerData.full_name + '" class="rounded-circle me-3" style="width: 40px; height: 40px; object-fit: cover;">';
         } else {
-            photoHtml = `<div class="user-avatar me-3">${customerData.full_name.charAt(0).toUpperCase()}</div>`;
+            photoHtml = '<div class="user-avatar me-3">' + customerData.full_name.charAt(0).toUpperCase() + '</div>';
         }
         
         const newRow = document.createElement('tr');
-        newRow.id = `customer-row-${customerData.id}`;
+        newRow.id = 'customer-row-' + customerData.id;
         newRow.innerHTML = `
             <td>${tbody.children.length + 1}</td>
             <td>
@@ -879,7 +942,7 @@ class CustomerModal {
         closeBtn.addEventListener('click', () => document.body.removeChild(overlay));
 
         const xhr = new XMLHttpRequest();
-        xhr.open('GET', `/customers/view/${customerId}/`);
+        xhr.open('GET', '/customers/view/' + customerId + '/');
         xhr.setRequestHeader('X-Requested-With', 'XMLHttpRequest');
         
         xhr.onload = () => {
@@ -922,7 +985,7 @@ class CustomerModal {
         cancelBtn.addEventListener('click', () => document.body.removeChild(overlay));
 
         const xhr = new XMLHttpRequest();
-        xhr.open('GET', `/customers/edit/${customerId}/`);
+        xhr.open('GET', '/customers/edit/' + customerId + '/');
         xhr.setRequestHeader('X-Requested-With', 'XMLHttpRequest');
         
         xhr.onload = () => {
@@ -956,7 +1019,7 @@ class CustomerModal {
         const formData = new FormData(form);
         
         const xhr = new XMLHttpRequest();
-        xhr.open('POST', `/customers/update/${customerId}/`);
+        xhr.open('POST', '/customers/update/' + customerId + '/');
         xhr.setRequestHeader('X-Requested-With', 'XMLHttpRequest');
         xhr.setRequestHeader('X-CSRFToken', form.querySelector('[name=csrfmiddlewaretoken]').value);
         
@@ -988,13 +1051,13 @@ class CustomerModal {
 
     // Update customer row
     updateCustomerRow(customerData) {
-        const row = document.getElementById(`customer-row-${customerData.id}`);
+        const row = document.getElementById('customer-row-' + customerData.id);
         if (row) {
             let photoHtml = '';
             if (customerData.photo_url) {
-                photoHtml = `<img src="${customerData.photo_url}" alt="${customerData.full_name}" class="rounded-circle me-3" style="width: 40px; height: 40px; object-fit: cover;">`;
+                photoHtml = '<img src="' + customerData.photo_url + '" alt="' + customerData.full_name + '" class="rounded-circle me-3" style="width: 40px; height: 40px; object-fit: cover;">';
             } else {
-                photoHtml = `<div class="user-avatar me-3">${customerData.full_name.charAt(0).toUpperCase()}</div>`;
+                photoHtml = '<div class="user-avatar me-3">' + customerData.full_name.charAt(0).toUpperCase() + '</div>';
             }
             
             row.cells[1].innerHTML = `
@@ -1007,10 +1070,10 @@ class CustomerModal {
                 </div>
             `;
             row.cells[2].textContent = customerData.phone;
-            row.cells[3].innerHTML = `<span class="badge bg-${customerData.customer_type === 'household' ? 'info' : 'warning'} badge-custom">${customerData.customer_type_display}</span>`;
+            row.cells[3].innerHTML = '<span class="badge bg-' + (customerData.customer_type === 'household' ? 'info' : 'warning') + ' badge-custom">' + customerData.customer_type_display + '</span>';
             row.cells[4].textContent = customerData.woreda_name;
             row.cells[5].textContent = customerData.delivery_spot_name;
-            row.cells[6].innerHTML = `<code>${customerData.nfc_id}</code>`;
+            row.cells[6].innerHTML = '<code>' + customerData.nfc_id + '</code>';
         }
     }
 
@@ -1020,7 +1083,7 @@ class CustomerModal {
         existingAlerts.forEach(alert => alert.remove());
         
         const alertDiv = document.createElement('div');
-        alertDiv.className = `alert alert-${type === 'success' ? 'success' : 'danger'} alert-custom position-fixed`;
+        alertDiv.className = 'alert alert-' + (type === 'success' ? 'success' : 'danger') + ' alert-custom position-fixed';
         alertDiv.style.cssText = `
             top: 20px;
             right: 20px;
@@ -1049,11 +1112,11 @@ const customerModal = new CustomerModal();
 
 // Delete customer function
 function deleteCustomer(customerId, customerName) {
-    if (!confirm(`Are you sure you want to delete customer "${customerName}"? This action cannot be undone.`)) {
+    if (!confirm('Are you sure you want to delete customer "' + customerName + '"? This action cannot be undone.')) {
         return;
     }
     
-    const btn = document.querySelector(`[data-customer-id="${customerId}"].delete-customer-btn`);
+    const btn = document.querySelector('[data-customer-id="' + customerId + '"].delete-customer-btn');
     const originalBtnText = btn.innerHTML;
     
     btn.innerHTML = '<span class="spinner-border spinner-border-sm"></span>';
@@ -1063,7 +1126,7 @@ function deleteCustomer(customerId, customerName) {
     formData.append('csrfmiddlewaretoken', '{{ csrf_token }}');
     
     const xhr = new XMLHttpRequest();
-    xhr.open('POST', `/customers/delete/${customerId}/`);
+    xhr.open('POST', '/customers/delete/' + customerId + '/');
     xhr.setRequestHeader('X-Requested-With', 'XMLHttpRequest');
     xhr.setRequestHeader('X-CSRFToken', '{{ csrf_token }}');
     
@@ -1095,7 +1158,7 @@ function deleteCustomer(customerId, customerName) {
 }
 
 function removeCustomerRow(customerId) {
-    const row = document.getElementById(`customer-row-${customerId}`);
+    const row = document.getElementById('customer-row-' + customerId);
     if (row) {
         row.style.transition = 'all 0.3s ease';
         row.style.opacity = '0.5';
