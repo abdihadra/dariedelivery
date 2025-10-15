@@ -1,0 +1,118 @@
+{% extends 'core/base.html' %}
+
+{% block title %}NFC Verification{% endblock %}
+
+{% block page_title %}NFC Verification{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-md-8">
+        <div class="stat-card p-4">
+            <h4 class="text-center mb-4">Customer NFC Verification</h4>
+            
+            <!-- NFC Scan Form -->
+            <div class="text-center mb-5">
+                <div class="nfc-scanner mb-4">
+                    <i class="fas fa-id-card fa-4x text-primary mb-3"></i>
+                    <h5>Scan Customer NFC Card</h5>
+                    <p class="text-muted">Place the NFC card near your device to scan</p>
+                </div>
+                
+                <form method="post" class="d-inline">
+                    {% csrf_token %}
+                    <div class="input-group mb-3" style="max-width: 400px; margin: 0 auto;">
+                        <input type="text" name="nfc_id" class="form-control" 
+                               placeholder="Enter NFC ID or scan card" required>
+                        <button type="submit" class="btn btn-primary-custom">
+                            <i class="fas fa-search"></i> Verify
+                        </button>
+                    </div>
+                </form>
+            </div>
+
+            {% if customer %}
+            <!-- Customer Information -->
+            <div class="customer-info">
+                <h5 class="mb-3">Customer Information</h5>
+                <div class="row">
+                    <div class="col-md-6">
+                        <p><strong>Name:</strong> {{ customer.user.get_full_name }}</p>
+                        <p><strong>Phone:</strong> {{ customer.user.phone }}</p>
+                        <p><strong>Type:</strong> {{ customer.get_customer_type_display }}</p>
+                    </div>
+                    <div class="col-md-6">
+                        <p><strong>Address:</strong> {{ customer.sub_city }}, {{ customer.woreda.name }}</p>
+                        <p><strong>House No:</strong> {{ customer.house_number }}</p>
+                        <p><strong>NFC ID:</strong> {{ customer.nfc_id }}</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Active Orders -->
+            {% if orders %}
+            <div class="active-orders mt-4">
+                <h5 class="mb-3">Active Orders</h5>
+                <div class="table-responsive">
+                    <table class="table table-hover">
+                        <thead>
+                            <tr>
+                                <th>Order ID</th>
+                                <th>Items</th>
+                                <th>Total Amount</th>
+                                <th>Deadline</th>
+                                <th>Action</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for order in orders %}
+                            <tr>
+                                <td>#{{ order.id }}</td>
+                                <td>
+                                    {% for item in order.orderitem_set.all %}
+                                    {{ item.product.name }} ({{ item.quantity }} {{ item.product.unit }})<br>
+                                    {% endfor %}
+                                </td>
+                                <td>ETB {{ order.total_amount }}</td>
+                                <td>{{ order.deadline|date:"M d, Y" }}</td>
+                                <td>
+                                    <a href="{% url 'complete_order' order.id %}" 
+                                       class="btn btn-sm btn-success">
+                                        <i class="fas fa-check me-1"></i>Mark Received
+                                    </a>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            {% else %}
+            <div class="alert alert-info mt-4">
+                <i class="fas fa-info-circle me-2"></i>
+                No active orders found for this customer.
+            </div>
+            {% endif %}
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+{% block extra_scripts %}
+<script>
+// NFC scanning simulation (for demo purposes)
+document.addEventListener('DOMContentLoaded', function() {
+    const nfcInput = document.querySelector('input[name="nfc_id"]');
+    
+    // Simulate NFC scan with demo data
+    const demoNfcIds = ['NFC123456', 'NFC789012', 'NFC345678'];
+    
+    nfcInput.addEventListener('click', function() {
+        if (!this.value) {
+            const randomNfc = demoNfcIds[Math.floor(Math.random() * demoNfcIds.length)];
+            this.value = randomNfc;
+        }
+    });
+});
+</script>
+{% endblock %}
+{% endblock %}

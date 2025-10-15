@@ -1,0 +1,355 @@
+{% extends 'core/base.html' %}
+
+{% block title %}Order Management{% endblock %}
+
+{% block page_title %}Order Management{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-12">
+        <div class="stat-card p-4">
+            <div class="d-flex justify-content-between align-items-center mb-4">
+                <h4>Orders</h4>
+                <button class="btn btn-primary-custom" data-bs-toggle="modal" data-bs-target="#addOrderModal">
+                    <i class="fas fa-plus me-2"></i>Create Order
+                </button>
+            </div>
+
+            <!-- Order Filters -->
+            <div class="row mb-4">
+                <div class="col-md-3">
+                    <select class="form-select" id="statusFilter">
+                        <option value="">All Status</option>
+                        <option value="pending">Pending</option>
+                        <option value="assigned">Assigned</option>
+                        <option value="delivered">Delivered</option>
+                        <option value="cancelled">Cancelled</option>
+                    </select>
+                </div>
+                <div class="col-md-3">
+                    <input type="date" class="form-control" id="dateFromFilter" placeholder="From Date">
+                </div>
+                <div class="col-md-3">
+                    <input type="date" class="form-control" id="dateToFilter" placeholder="To Date">
+                </div>
+                <div class="col-md-3">
+                    <button class="btn btn-outline-secondary w-100" id="resetFilters">
+                        <i class="fas fa-refresh me-2"></i>Reset
+                    </button>
+                </div>
+            </div>
+
+            <div class="table-responsive">
+                <table class="table table-hover" id="ordersTable">
+                    <thead>
+                        <tr>
+                            <th>Order ID</th>
+                            <th>Customer</th>
+                            <th>Delivery Spot</th>
+                            <th>Total Amount</th>
+                            <th>Status</th>
+                            <th>Created Date</th>
+                            <th>Deadline</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for order in orders %}
+                        <tr data-status="{{ order.status }}" data-date="{{ order.created_at|date:'Y-m-d' }}">
+                            <td>#{{ order.id }}</td>
+                            <td>
+                                <strong>{{ order.customer.user.get_full_name }}</strong><br>
+                                <small class="text-muted">{{ order.customer.user.phone }}</small>
+                            </td>
+                            <td>{{ order.delivery_spot.name }}</td>
+                            <td>ETB {{ order.total_amount }}</td>
+                            <td>
+                                <span class="badge bg-{% if order.status == 'delivered' %}success{% elif order.status == 'pending' %}warning{% elif order.status == 'cancelled' %}danger{% else %}info{% endif %}">
+                                    {{ order.get_status_display }}
+                                </span>
+                            </td>
+                            <td>{{ order.created_at|date:"M d, Y" }}</td>
+                            <td>{{ order.deadline|date:"M d, Y" }}</td>
+                            <td>
+                                <div class="btn-group btn-group-sm">
+                                    <button class="btn btn-outline-primary" data-bs-toggle="modal" 
+                                            data-bs-target="#orderDetailsModal{{ order.id }}">
+                                        <i class="fas fa-eye"></i>
+                                    </button>
+                                    {% if order.status == 'pending' %}
+                                    <a href="{% url 'assign_order' order.id %}" class="btn btn-outline-success">
+                                        <i class="fas fa-paper-plane"></i>
+                                    </a>
+                                    {% endif %}
+                                    <a href="#" class="btn btn-outline-danger">
+                                        <i class="fas fa-times"></i>
+                                    </a>
+                                </div>
+                            </td>
+                        </tr>
+
+                        <!-- Order Details Modal -->
+                        <div class="modal fade" id="orderDetailsModal{{ order.id }}" tabindex="-1">
+                            <div class="modal-dialog modal-lg">
+                                <div class="modal-content">
+                                    <div class="modal-header">
+                                        <h5 class="modal-title">Order Details #{{ order.id }}</h5>
+                                        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                                    </div>
+                                    <div class="modal-body">
+                                        <div class="row mb-4">
+                                            <div class="col-md-6">
+                                                <h6>Customer Information</h6>
+                                                <p><strong>Name:</strong> {{ order.customer.user.get_full_name }}</p>
+                                                <p><strong>Phone:</strong> {{ order.customer.user.phone }}</p>
+                                                <p><strong>Address:</strong> {{ order.customer.sub_city }}, {{ order.customer.woreda.name }}</p>
+                                                <p><strong>House No:</strong> {{ order.customer.house_number }}</p>
+                                            </div>
+                                            <div class="col-md-6">
+                                                <h6>Order Information</h6>
+                                                <p><strong>Delivery Spot:</strong> {{ order.delivery_spot.name }}</p>
+                                                <p><strong>Status:</strong> 
+                                                    <span class="badge bg-{% if order.status == 'delivered' %}success{% elif order.status == 'pending' %}warning{% else %}info{% endif %}">
+                                                        {{ order.get_status_display }}
+                                                    </span>
+                                                </p>
+                                                <p><strong>Created:</strong> {{ order.created_at|date:"M d, Y H:i" }}</p>
+                                                <p><strong>Deadline:</strong> {{ order.deadline|date:"M d, Y" }}</p>
+                                            </div>
+                                        </div>
+
+                                        <h6>Order Items</h6>
+                                        <div class="table-responsive">
+                                            <table class="table table-bordered">
+                                                <thead>
+                                                    <tr>
+                                                        <th>Product</th>
+                                                        <th>Quantity</th>
+                                                        <th>Unit Price</th>
+                                                        <th>Total</th>
+                                                    </tr>
+                                                </thead>
+                                                <tbody>
+                                                    {% for item in order.orderitem_set.all %}
+                                                    <tr>
+                                                        <td>{{ item.product.name }}</td>
+                                                        <td>{{ item.quantity }} {{ item.product.unit }}</td>
+                                                        <td>ETB {{ item.unit_price }}</td>
+                                                        <td>ETB {{ item.quantity|floatformat:2|default:0|add:item.unit_price|floatformat:2 }}</td>
+                                                    </tr>
+                                                    {% endfor %}
+                                                </tbody>
+                                                <tfoot>
+                                                    <tr>
+                                                        <th colspan="3" class="text-end">Grand Total:</th>
+                                                        <th>ETB {{ order.total_amount }}</th>
+                                                    </tr>
+                                                </tfoot>
+                                            </table>
+                                        </div>
+                                    </div>
+                                    <div class="modal-footer">
+                                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+                                        {% if order.status == 'pending' %}
+                                        <a href="{% url 'assign_order' order.id %}" class="btn btn-primary-custom">
+                                            Assign to Agent
+                                        </a>
+                                        {% endif %}
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        {% empty %}
+                        <tr>
+                            <td colspan="8" class="text-center">No orders found</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Add Order Modal -->
+<div class="modal fade" id="addOrderModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Create New Order</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form method="post">
+                {% csrf_token %}
+                <div class="modal-body">
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label class="form-label">Customer</label>
+                                {{ form.customer }}
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label class="form-label">Delivery Spot</label>
+                                {{ form.delivery_spot }}
+                            </div>
+                        </div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Deadline</label>
+                        {{ form.deadline }}
+                    </div>
+                    
+                    <h6 class="mt-4 mb-3">Order Items</h6>
+                    <div id="orderItems">
+                        <div class="order-item row mb-3">
+                            <div class="col-md-5">
+                                <select name="product" class="form-select" required>
+                                    <option value="">Select Product</option>
+                                    {% for product in products %}
+                                    <option value="{{ product.id }}" data-price="{{ product.price }}">
+                                        {{ product.name }} - ETB {{ product.price }}/{{ product.unit }}
+                                    </option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                            <div class="col-md-4">
+                                <input type="number" name="quantity" class="form-control" placeholder="Quantity" step="0.01" min="0.01" required>
+                            </div>
+                            <div class="col-md-2">
+                                <span class="item-total">ETB 0.00</span>
+                            </div>
+                            <div class="col-md-1">
+                                <button type="button" class="btn btn-danger btn-sm remove-item">
+                                    <i class="fas fa-times"></i>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <button type="button" id="addItem" class="btn btn-outline-primary btn-sm">
+                        <i class="fas fa-plus me-1"></i>Add Item
+                    </button>
+                    
+                    <div class="mt-3 p-3 bg-light rounded">
+                        <strong>Grand Total: </strong><span id="grandTotal">ETB 0.00</span>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary-custom">Create Order</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    // Add form-control class to form fields
+    const formFields = document.querySelectorAll('.modal input, .modal select');
+    formFields.forEach(field => {
+        field.classList.add('form-control');
+    });
+
+    // Order item management
+    const orderItems = document.getElementById('orderItems');
+    const addItemBtn = document.getElementById('addItem');
+    const grandTotalEl = document.getElementById('grandTotal');
+
+    function calculateItemTotal(item) {
+        const productSelect = item.querySelector('select[name="product"]');
+        const quantityInput = item.querySelector('input[name="quantity"]');
+        const totalSpan = item.querySelector('.item-total');
+        
+        const price = productSelect.selectedOptions[0]?.dataset.price || 0;
+        const quantity = quantityInput.value || 0;
+        const total = price * quantity;
+        
+        totalSpan.textContent = `ETB ${total.toFixed(2)}`;
+        calculateGrandTotal();
+    }
+
+    function calculateGrandTotal() {
+        let grandTotal = 0;
+        document.querySelectorAll('.order-item').forEach(item => {
+            const totalText = item.querySelector('.item-total').textContent;
+            const total = parseFloat(totalText.replace('ETB ', '')) || 0;
+            grandTotal += total;
+        });
+        grandTotalEl.textContent = `ETB ${grandTotal.toFixed(2)}`;
+    }
+
+    function addOrderItem() {
+        const newItem = orderItems.firstElementChild.cloneNode(true);
+        newItem.querySelector('select').value = '';
+        newItem.querySelector('input').value = '';
+        newItem.querySelector('.item-total').textContent = 'ETB 0.00';
+        orderItems.appendChild(newItem);
+        
+        // Add event listeners to new item
+        newItem.querySelector('select').addEventListener('change', () => calculateItemTotal(newItem));
+        newItem.querySelector('input').addEventListener('input', () => calculateItemTotal(newItem));
+        newItem.querySelector('.remove-item').addEventListener('click', () => {
+            newItem.remove();
+            calculateGrandTotal();
+        });
+    }
+
+    // Event listeners
+    addItemBtn.addEventListener('click', addOrderItem);
+    
+    document.querySelectorAll('.order-item').forEach(item => {
+        item.querySelector('select').addEventListener('change', () => calculateItemTotal(item));
+        item.querySelector('input').addEventListener('input', () => calculateItemTotal(item));
+        item.querySelector('.remove-item').addEventListener('click', () => {
+            item.remove();
+            calculateGrandTotal();
+        });
+    });
+
+    // Filter functionality
+    const statusFilter = document.getElementById('statusFilter');
+    const dateFromFilter = document.getElementById('dateFromFilter');
+    const dateToFilter = document.getElementById('dateToFilter');
+    const resetFilters = document.getElementById('resetFilters');
+    const ordersTable = document.getElementById('ordersTable');
+
+    function filterOrders() {
+        const status = statusFilter.value;
+        const dateFrom = dateFromFilter.value;
+        const dateTo = dateToFilter.value;
+        
+        ordersTable.querySelectorAll('tbody tr').forEach(row => {
+            let show = true;
+            
+            if (status && row.dataset.status !== status) {
+                show = false;
+            }
+            
+            if (dateFrom && row.dataset.date < dateFrom) {
+                show = false;
+            }
+            
+            if (dateTo && row.dataset.date > dateTo) {
+                show = false;
+            }
+            
+            row.style.display = show ? '' : 'none';
+        });
+    }
+
+    statusFilter.addEventListener('change', filterOrders);
+    dateFromFilter.addEventListener('change', filterOrders);
+    dateToFilter.addEventListener('change', filterOrders);
+    
+    resetFilters.addEventListener('click', function() {
+        statusFilter.value = '';
+        dateFromFilter.value = '';
+        dateToFilter.value = '';
+        filterOrders();
+    });
+});
+</script>
+{% endblock %}

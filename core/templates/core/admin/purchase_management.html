@@ -1,0 +1,832 @@
+{% extends 'core/base.html' %}
+
+{% block title %}Purchase Management{% endblock %}
+
+{% block page_title %}Purchase Management{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-12">
+        <div class="stat-card p-4">
+            <div class="d-flex justify-content-between align-items-center mb-4">
+                <h4>Purchase Records</h4>
+                <button class="btn btn-primary-custom" data-bs-toggle="modal" data-bs-target="#addPurchaseModal">
+                    <i class="fas fa-plus me-2"></i>Add Purchase
+                </button>
+            </div>
+
+            <!-- Purchases Table -->
+            <div class="table-responsive">
+                <table class="table table-hover">
+                    <thead>
+                        <tr>
+                            <th>Purchase ID</th>
+                            <th>Supplier</th>
+                            <th>Product</th>
+                            <th>Quantity</th>
+                            <th>Unit Price</th>
+                            <th>Total Amount</th>
+                            <th>Delivery Spot</th>
+                            <th>Date</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody id="purchases-tbody">
+                        {% for purchase in purchases %}
+                        <tr id="purchase-row-{{ purchase.id }}">
+                            <td>#{{ purchase.id }}</td>
+                            <td>
+                                <strong>{{ purchase.supplier.name }}</strong>
+                                <br>
+                                <small class="text-muted">{{ purchase.supplier.contact_person }}</small>
+                            </td>
+                            <td>{{ purchase.product.name }}</td>
+                            <td>
+                                {{ purchase.quantity }} 
+                                <span class="text-muted">{{ purchase.product.unit }}</span>
+                            </td>
+                            <td>ETB {{ purchase.unit_price }}</td>
+                            <td>
+                                <strong>ETB {{ purchase.total_amount }}</strong>
+                            </td>
+                            <td>{{ purchase.delivery_spot.name }}</td>
+                            <td>{{ purchase.purchase_date|date:"M d, Y" }}</td>
+                            <td>
+                                <div class="btn-group btn-group-sm">
+                                    <button class="btn btn-outline-primary edit-purchase-btn" 
+                                            data-purchase-id="{{ purchase.id }}">
+                                        <i class="fas fa-edit"></i>
+                                    </button>
+                                    <button class="btn btn-outline-danger delete-purchase-btn" 
+                                            data-purchase-id="{{ purchase.id }}"
+                                            data-purchase-details="Purchase #{{ purchase.id }} - {{ purchase.product.name }}">
+                                        <i class="fas fa-trash"></i>
+                                    </button>
+                                </div>
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr id="no-purchases-row">
+                            <td colspan="9" class="text-center py-4">
+                                <i class="fas fa-shopping-bag fa-3x text-muted mb-3"></i>
+                                <h5 class="text-muted">No Purchase Records</h5>
+                                <p class="text-muted">No purchase records found.</p>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Add Purchase Modal -->
+<div class="modal fade" id="addPurchaseModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Add New Purchase</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form method="post" id="addPurchaseForm">
+                {% csrf_token %}
+                <div class="modal-body">
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label class="form-label">Supplier *</label>
+                                <select name="supplier" class="form-control" required>
+                                    <option value="">Select Supplier</option>
+                                    {% for supplier in suppliers %}
+                                    <option value="{{ supplier.id }}">{{ supplier.name }} - {{ supplier.contact_person }}</option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label class="form-label">Product *</label>
+                                <select name="product" class="form-control" required>
+                                    <option value="">Select Product</option>
+                                    {% for product in products %}
+                                    <option value="{{ product.id }}">{{ product.name }}</option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="row">
+                        <div class="col-md-4">
+                            <div class="mb-3">
+                                <label class="form-label">Quantity *</label>
+                                <input type="number" name="quantity" class="form-control" required 
+                                       step="0.01" min="0.01" placeholder="Enter quantity">
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="mb-3">
+                                <label class="form-label">Unit Price (ETB) *</label>
+                                <input type="number" name="unit_price" class="form-control" required 
+                                       step="0.01" min="0.01" placeholder="Enter unit price">
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="mb-3">
+                                <label class="form-label">Delivery Spot *</label>
+                                <select name="delivery_spot" class="form-control" required>
+                                    <option value="">Select Delivery Spot</option>
+                                    {% for spot in delivery_spots %}
+                                    <option value="{{ spot.id }}">{{ spot.name }} - {{ spot.sub_city }}</option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="alert alert-info">
+                        <i class="fas fa-info-circle me-2"></i>
+                        This purchase will automatically update the stock levels at the selected delivery spot.
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary-custom">
+                        <i class="fas fa-save me-2"></i>Record Purchase
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Edit Purchase Modal -->
+<div class="modal fade" id="editPurchaseModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Edit Purchase</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form method="post" id="editPurchaseForm">
+                {% csrf_token %}
+                <input type="hidden" name="purchase_id" id="editPurchaseId">
+                <div class="modal-body" id="editPurchaseModalBody">
+                    <!-- Content will be loaded dynamically -->
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary-custom" id="updatePurchaseBtn">
+                        <i class="fas fa-save me-2"></i>Update Purchase
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    // Add form-control class to all form fields
+    const formFields = document.querySelectorAll('.modal input, .modal select, .modal textarea');
+    formFields.forEach(field => {
+        field.classList.add('form-control');
+    });
+
+    // Reset add purchase form when modal is closed
+    document.getElementById('addPurchaseModal').addEventListener('hidden.bs.modal', function () {
+        const form = this.querySelector('form');
+        form.reset();
+    });
+
+    // Handle edit purchase button clicks
+    document.querySelectorAll('.edit-purchase-btn').forEach(btn => {
+        btn.addEventListener('click', function() {
+            const purchaseId = this.dataset.purchaseId;
+            loadEditPurchaseForm(purchaseId);
+        });
+    });
+
+    // Handle edit purchase form submission with AJAX
+    document.getElementById('editPurchaseForm').addEventListener('submit', function(e) {
+        e.preventDefault();
+        
+        const form = this;
+        const purchaseId = document.getElementById('editPurchaseId').value;
+        const submitBtn = document.getElementById('updatePurchaseBtn');
+        const originalBtnText = submitBtn.innerHTML;
+        const modal = document.getElementById('editPurchaseModal');
+        
+        // Show loading state
+        submitBtn.innerHTML = '<span class="loading-spinner"></span> Updating...';
+        submitBtn.disabled = true;
+        
+        // Get form data
+        const formData = new FormData(form);
+        
+        // Send AJAX request
+        const xhr = new XMLHttpRequest();
+        xhr.open('POST', `/purchases/edit/${purchaseId}/`);
+        xhr.setRequestHeader('X-Requested-With', 'XMLHttpRequest');
+        xhr.setRequestHeader('X-CSRFToken', form.querySelector('[name=csrfmiddlewaretoken]').value);
+        
+        xhr.onload = function() {
+            if (xhr.status === 200) {
+                const response = JSON.parse(xhr.responseText);
+                
+                if (response.success) {
+                    // Show success message
+                    showAlert('success', response.message);
+                    
+                    // Update the table row with new data
+                    updatePurchaseRow(response.purchase);
+                    
+                    // Close modal
+                    const bootstrapModal = bootstrap.Modal.getInstance(modal);
+                    bootstrapModal.hide();
+                    
+                    // Reset button
+                    submitBtn.innerHTML = originalBtnText;
+                    submitBtn.disabled = false;
+                } else {
+                    // Show error message
+                    showAlert('error', response.message);
+                    submitBtn.innerHTML = originalBtnText;
+                    submitBtn.disabled = false;
+                }
+            } else {
+                // Handle server errors
+                showAlert('error', 'An error occurred while updating the purchase.');
+                submitBtn.innerHTML = originalBtnText;
+                submitBtn.disabled = false;
+            }
+        };
+        
+        xhr.onerror = function() {
+            showAlert('error', 'Network error occurred. Please try again.');
+            submitBtn.innerHTML = originalBtnText;
+            submitBtn.disabled = false;
+        };
+        
+        xhr.send(formData);
+    });
+
+    // Handle delete purchase with AJAX
+    document.querySelectorAll('.delete-purchase-btn').forEach(btn => {
+        btn.addEventListener('click', function() {
+            const purchaseId = this.dataset.purchaseId;
+            const purchaseDetails = this.dataset.purchaseDetails;
+            
+            if (confirm(`Are you sure you want to delete ${purchaseDetails}? This will reverse the stock update and cannot be undone.`)) {
+                const originalBtnText = this.innerHTML;
+                
+                // Show loading state
+                this.innerHTML = '<span class="loading-spinner"></span>';
+                this.disabled = true;
+                
+                // Create form data
+                const formData = new FormData();
+                formData.append('csrfmiddlewaretoken', '{{ csrf_token }}');
+                
+                // Send AJAX request
+                const xhr = new XMLHttpRequest();
+                xhr.open('POST', `/purchases/delete/${purchaseId}/`);
+                xhr.setRequestHeader('X-Requested-With', 'XMLHttpRequest');
+                xhr.setRequestHeader('X-CSRFToken', '{{ csrf_token }}');
+                
+                xhr.onload = function() {
+                    if (xhr.status === 200) {
+                        const response = JSON.parse(xhr.responseText);
+                        
+                        if (response.success) {
+                            // Show success message
+                            showAlert('success', response.message);
+                            
+                            // Remove the row from the table
+                            removePurchaseRow(purchaseId);
+                        } else {
+                            // Show error message
+                            showAlert('error', response.message);
+                            btn.innerHTML = originalBtnText;
+                            btn.disabled = false;
+                        }
+                    } else {
+                        // Handle server errors
+                        showAlert('error', 'An error occurred while deleting the purchase.');
+                        btn.innerHTML = originalBtnText;
+                        btn.disabled = false;
+                    }
+                };
+                
+                xhr.onerror = function() {
+                    showAlert('error', 'Network error occurred. Please try again.');
+                    btn.innerHTML = originalBtnText;
+                    btn.disabled = false;
+                };
+                
+                xhr.send(formData);
+            }
+        });
+    });
+});
+
+// Function to load edit purchase form
+// Function to load edit purchase form
+function loadEditPurchaseForm(purchaseId) {
+    const modalBody = document.getElementById('editPurchaseModalBody');
+    const purchaseIdInput = document.getElementById('editPurchaseId');
+    
+    // Show loading state
+    modalBody.innerHTML = `
+        <div class="text-center py-4">
+            <span class="loading-spinner" style="width: 30px; height: 30px;"></span>
+            <p class="mt-2 text-muted">Loading purchase details...</p>
+        </div>
+    `;
+    
+    // Set purchase ID
+    purchaseIdInput.value = purchaseId;
+    
+    // Show modal
+    const modal = new bootstrap.Modal(document.getElementById('editPurchaseModal'));
+    modal.show();
+    
+    // Load form content
+    setTimeout(() => {
+        const row = document.getElementById(`purchase-row-${purchaseId}`);
+        if (row) {
+            // Extract data from table row
+            const supplierCell = row.cells[1];
+            const productCell = row.cells[2];
+            const quantityCell = row.cells[3];
+            const unitPriceCell = row.cells[4];
+            const totalAmountCell = row.cells[5];
+            const deliverySpotCell = row.cells[6];
+            
+            const supplierName = supplierCell.querySelector('strong').textContent.trim();
+            const supplierContact = supplierCell.querySelector('small').textContent.trim();
+            const productName = productCell.textContent.trim();
+            
+            // Extract quantity (remove unit text)
+            const quantityText = quantityCell.textContent.trim();
+            const quantity = parseFloat(quantityText.split(' ')[0]);
+            
+            // Extract unit price (remove "ETB " prefix)
+            const unitPriceText = unitPriceCell.textContent.trim();
+            const unitPrice = parseFloat(unitPriceText.replace('ETB ', ''));
+            
+            const deliverySpotName = deliverySpotCell.textContent.trim();
+            
+            // Find supplier ID
+            let supplierId = '';
+            {% for supplier in suppliers %}
+                if ("{{ supplier.name }}" === supplierName) {
+                    supplierId = "{{ supplier.id }}";
+                }
+            {% endfor %}
+            
+            // Find product ID and unit
+            let productId = '';
+            let productUnit = '';
+            {% for product in products %}
+                if ("{{ product.name }}" === productName) {
+                    productId = "{{ product.id }}";
+                    productUnit = "{{ product.unit }}";
+                }
+            {% endfor %}
+            
+            // Find delivery spot ID
+            let deliverySpotId = '';
+            {% for spot in delivery_spots %}
+                if ("{{ spot.name }}" === deliverySpotName) {
+                    deliverySpotId = "{{ spot.id }}";
+                }
+            {% endfor %}
+            
+            // Calculate current total
+            const currentTotal = quantity * unitPrice;
+            
+            // Populate the form
+            modalBody.innerHTML = `
+                <div class="row">
+                    <div class="col-md-6">
+                        <div class="mb-3">
+                            <label class="form-label">Supplier *</label>
+                            <select name="supplier" class="form-control" required>
+                                <option value="">Select Supplier</option>
+                                {% for supplier in suppliers %}
+                                <option value="{{ supplier.id }}" ${supplierId === "{{ supplier.id }}" ? 'selected' : ''}>
+                                    {{ supplier.name }} - {{ supplier.contact_person }}
+                                </option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="mb-3">
+                            <label class="form-label">Product *</label>
+                            <select name="product" class="form-control" required id="editProductSelect">
+                                <option value="">Select Product</option>
+                                {% for product in products %}
+                                <option value="{{ product.id }}" 
+                                        data-unit="{{ product.unit }}"
+                                        ${productId === "{{ product.id }}" ? 'selected' : ''}>
+                                    {{ product.name }}
+                                </option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="row">
+                    <div class="col-md-4">
+                        <div class="mb-3">
+                            <label class="form-label">Quantity *</label>
+                            <input type="number" name="quantity" class="form-control" required 
+                                   step="0.01" min="0.01" value="${quantity}" id="editQuantityInput">
+                            <small class="form-text text-muted" id="editQuantityUnit">${productUnit}</small>
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="mb-3">
+                            <label class="form-label">Unit Price (ETB) *</label>
+                            <input type="number" name="unit_price" class="form-control" required 
+                                   step="0.01" min="0.01" value="${unitPrice}" id="editUnitPriceInput">
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="mb-3">
+                            <label class="form-label">Total Amount (ETB)</label>
+                            <input type="text" class="form-control" id="editTotalAmountDisplay" 
+                                   value="ETB ${currentTotal.toFixed(2)}" readonly>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="row">
+                    <div class="col-md-12">
+                        <div class="mb-3">
+                            <label class="form-label">Delivery Spot *</label>
+                            <select name="delivery_spot" class="form-control" required>
+                                <option value="">Select Delivery Spot</option>
+                                {% for spot in delivery_spots %}
+                                <option value="{{ spot.id }}" ${deliverySpotId === "{{ spot.id }}" ? 'selected' : ''}>
+                                    {{ spot.name }} - {{ spot.sub_city }}
+                                </option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="alert alert-warning">
+                    <i class="fas fa-exclamation-triangle me-2"></i>
+                    Editing this purchase will update stock levels automatically.
+                </div>
+            `;
+            
+            // Add event listeners for auto-calculation
+            setupEditFormCalculations();
+        }
+    }, 500);
+}
+
+// Function to setup calculations for edit form
+function setupEditFormCalculations() {
+    const quantityInput = document.getElementById('editQuantityInput');
+    const unitPriceInput = document.getElementById('editUnitPriceInput');
+    const totalDisplay = document.getElementById('editTotalAmountDisplay');
+    const productSelect = document.getElementById('editProductSelect');
+    const quantityUnit = document.getElementById('editQuantityUnit');
+    
+    // Update unit when product changes
+    if (productSelect) {
+        productSelect.addEventListener('change', function() {
+            const selectedOption = this.options[this.selectedIndex];
+            const unit = selectedOption.dataset.unit || '';
+            if (quantityUnit) {
+                quantityUnit.textContent = unit;
+            }
+            calculateEditTotal();
+        });
+    }
+    
+    // Calculate total when quantity or price changes
+    function calculateEditTotal() {
+        const quantity = parseFloat(quantityInput.value) || 0;
+        const unitPrice = parseFloat(unitPriceInput.value) || 0;
+        const total = quantity * unitPrice;
+        if (totalDisplay) {
+            totalDisplay.value = 'ETB ' + total.toFixed(2);
+        }
+    }
+    
+    if (quantityInput && unitPriceInput) {
+        quantityInput.addEventListener('input', calculateEditTotal);
+        unitPriceInput.addEventListener('input', calculateEditTotal);
+        
+        // Initial calculation
+        calculateEditTotal();
+    }
+}
+// Function to update purchase row in table
+// Function to update purchase row in table
+function updatePurchaseRow(purchaseData) {
+    const row = document.getElementById(`purchase-row-${purchaseData.id}`);
+    if (row) {
+        row.cells[1].innerHTML = `<strong>${purchaseData.supplier_name}</strong><br><small class="text-muted">${purchaseData.supplier_contact}</small>`;
+        row.cells[2].textContent = purchaseData.product_name;
+        row.cells[3].innerHTML = `${purchaseData.quantity} <span class="text-muted">${purchaseData.product_unit}</span>`;
+        row.cells[4].textContent = `ETB ${parseFloat(purchaseData.unit_price).toFixed(2)}`;
+        row.cells[5].innerHTML = `<strong>ETB ${parseFloat(purchaseData.total_amount).toFixed(2)}</strong>`;
+        row.cells[6].textContent = purchaseData.delivery_spot_name;
+        
+        // Update the edit button data
+        const editBtn = row.querySelector('.edit-purchase-btn');
+        if (editBtn) {
+            editBtn.dataset.purchaseId = purchaseData.id;
+        }
+        
+        // Update the delete button data
+        const deleteBtn = row.querySelector('.delete-purchase-btn');
+        if (deleteBtn) {
+            deleteBtn.dataset.purchaseDetails = `Purchase #${purchaseData.id} - ${purchaseData.product_name}`;
+        }
+        
+        // Add a visual update indicator
+        row.style.backgroundColor = '#e8f5e8';
+        setTimeout(() => {
+            row.style.backgroundColor = '';
+        }, 2000);
+    }
+}
+
+// Function to remove purchase row from table
+function removePurchaseRow(purchaseId) {
+    const row = document.getElementById(`purchase-row-${purchaseId}`);
+    if (row) {
+        row.style.opacity = '0.5';
+        setTimeout(() => {
+            row.remove();
+            
+            // Check if table is empty
+            const tbody = document.getElementById('purchases-tbody');
+            const remainingRows = tbody.querySelectorAll('tr:not(#no-purchases-row)');
+            
+            if (remainingRows.length === 0) {
+                tbody.innerHTML = `
+                    <tr id="no-purchases-row">
+                        <td colspan="9" class="text-center py-4">
+                            <i class="fas fa-shopping-bag fa-3x text-muted mb-3"></i>
+                            <h5 class="text-muted">No Purchase Records</h5>
+                            <p class="text-muted">No purchase records found.</p>
+                        </td>
+                    </tr>
+                `;
+            }
+        }, 500);
+    }
+}
+
+// Function to show alerts
+function showAlert(type, message) {
+    // Remove existing alerts
+    const existingAlerts = document.querySelectorAll('.custom-alert');
+    existingAlerts.forEach(alert => alert.remove());
+    
+    // Create new alert
+    const alertDiv = document.createElement('div');
+    alertDiv.className = `alert alert-${type === 'success' ? 'success' : 'danger'} custom-alert alert-custom position-fixed`;
+    alertDiv.style.cssText = `
+        top: 20px;
+        right: 20px;
+        z-index: 9999;
+        min-width: 300px;
+        box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+    `;
+    
+    alertDiv.innerHTML = `
+        <div class="d-flex align-items-center">
+            <i class="fas fa-${type === 'success' ? 'check-circle' : 'exclamation-circle'} me-2"></i>
+            <div>${message}</div>
+            <button type="button" class="btn-close ms-auto" onclick="this.parentElement.parentElement.remove()"></button>
+        </div>
+    `;
+    
+    document.body.appendChild(alertDiv);
+    
+    // Auto-remove after 5 seconds
+    setTimeout(() => {
+        if (alertDiv.parentElement) {
+            alertDiv.remove();
+        }
+    }, 5000);
+}
+// Add this to your existing JavaScript
+document.getElementById('addPurchaseForm').addEventListener('submit', function(e) {
+    e.preventDefault();
+    
+    const form = this;
+    const submitBtn = form.querySelector('button[type="submit"]');
+    const originalBtnText = submitBtn.innerHTML;
+    const modal = document.getElementById('addPurchaseModal');
+    
+    // Show loading state
+    submitBtn.innerHTML = '<span class="loading-spinner"></span> Recording...';
+    submitBtn.disabled = true;
+    
+    // Get form data
+    const formData = new FormData(form);
+    
+    // Send AJAX request
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', '/purchases/add/'); // Make sure this URL matches your URL pattern
+    xhr.setRequestHeader('X-Requested-With', 'XMLHttpRequest');
+    xhr.setRequestHeader('X-CSRFToken', form.querySelector('[name=csrfmiddlewaretoken]').value);
+    
+    xhr.onload = function() {
+        if (xhr.status === 200) {
+            const response = JSON.parse(xhr.responseText);
+            
+            if (response.success) {
+                // Show success message
+                showAlert('success', response.message);
+                
+                // Add new row to table
+                addPurchaseRow(response.purchase);
+                
+                // Close modal and reset form
+                const bootstrapModal = bootstrap.Modal.getInstance(modal);
+                bootstrapModal.hide();
+                form.reset();
+                
+            } else {
+                // Show error message
+                showAlert('error', response.message);
+            }
+        } else {
+            // Handle server errors
+            showAlert('error', 'An error occurred while adding the purchase.');
+        }
+        
+        // Reset button
+        submitBtn.innerHTML = originalBtnText;
+        submitBtn.disabled = false;
+    };
+    
+    xhr.onerror = function() {
+        showAlert('error', 'Network error occurred. Please try again.');
+        submitBtn.innerHTML = originalBtnText;
+        submitBtn.disabled = false;
+    };
+    
+    xhr.send(formData);
+});
+
+// Function to add new purchase row to table
+function addPurchaseRow(purchaseData) {
+    const tbody = document.getElementById('purchases-tbody');
+    const noPurchasesRow = document.getElementById('no-purchases-row');
+    
+    // Remove "no purchases" row if it exists
+    if (noPurchasesRow) {
+        noPurchasesRow.remove();
+    }
+    
+    // Create new row
+    const newRow = document.createElement('tr');
+    newRow.id = `purchase-row-${purchaseData.id}`;
+    newRow.innerHTML = `
+        <td>#${purchaseData.id}</td>
+        <td>
+            <strong>${purchaseData.supplier_name}</strong>
+            <br>
+            <small class="text-muted">${purchaseData.supplier_contact}</small>
+        </td>
+        <td>${purchaseData.product_name}</td>
+        <td>
+            ${purchaseData.quantity} 
+            <span class="text-muted">${purchaseData.product_unit}</span>
+        </td>
+        <td>ETB ${parseFloat(purchaseData.unit_price).toFixed(2)}</td>
+        <td>
+            <strong>ETB ${parseFloat(purchaseData.total_amount).toFixed(2)}</strong>
+        </td>
+        <td>${purchaseData.delivery_spot_name}</td>
+        <td>${purchaseData.purchase_date}</td>
+        <td>
+            <div class="btn-group btn-group-sm">
+                <button class="btn btn-outline-primary edit-purchase-btn" 
+                        data-purchase-id="${purchaseData.id}">
+                    <i class="fas fa-edit"></i>
+                </button>
+                <button class="btn btn-outline-danger delete-purchase-btn" 
+                        data-purchase-id="${purchaseData.id}"
+                        data-purchase-details="Purchase #${purchaseData.id} - ${purchaseData.product_name}">
+                    <i class="fas fa-trash"></i>
+                </button>
+            </div>
+        </td>
+    `;
+    
+    // Add to top of table
+    tbody.insertBefore(newRow, tbody.firstChild);
+    
+    // Add event listeners to new buttons
+    newRow.querySelector('.edit-purchase-btn').addEventListener('click', function() {
+        const purchaseId = this.dataset.purchaseId;
+        loadEditPurchaseForm(purchaseId);
+    });
+    
+    newRow.querySelector('.delete-purchase-btn').addEventListener('click', function() {
+        const purchaseId = this.dataset.purchaseId;
+        const purchaseDetails = this.dataset.purchaseDetails;
+        
+        if (confirm(`Are you sure you want to delete ${purchaseDetails}? This will reverse the stock update and cannot be undone.`)) {
+            // Your existing delete logic here
+            handleDeletePurchase(purchaseId, this);
+        }
+    });
+    
+    // Add visual highlight
+    newRow.style.backgroundColor = '#e8f5e8';
+    setTimeout(() => {
+        newRow.style.backgroundColor = '';
+    }, 2000);
+}
+</script>
+
+<style>
+.loading-spinner {
+    display: inline-block;
+    width: 16px;
+    height: 16px;
+    border: 2px solid #f3f3f3;
+    border-top: 2px solid #667eea;
+    border-radius: 50%;
+    animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+    0% { transform: rotate(0deg); }
+    100% { transform: rotate(360deg); }
+}
+
+.table td {
+    vertical-align: middle;
+    transition: all 0.3s ease;
+}
+
+.btn-group .btn {
+    border-radius: 6px;
+    margin: 0 2px;
+}
+
+.modal-content {
+    border-radius: 12px;
+    border: none;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);
+}
+
+.alert-warning {
+    border: none;
+    border-radius: 8px;
+    background: #fff3cd;
+}
+
+.custom-alert {
+    border-radius: 8px;
+    border: none;
+    animation: slideInRight 0.3s ease-out;
+}
+
+@keyframes slideInRight {
+    from {
+        transform: translateX(100%);
+        opacity: 0;
+    }
+    to {
+        transform: translateX(0);
+        opacity: 1;
+    }
+}
+
+@media (max-width: 768px) {
+    .btn-group .btn {
+        padding: 0.25rem 0.5rem;
+    }
+    
+    .table-responsive {
+        font-size: 0.875rem;
+    }
+    
+    .custom-alert {
+        left: 10px;
+        right: 10px;
+        min-width: auto;
+    }
+}
+</style>
+{% endblock %}

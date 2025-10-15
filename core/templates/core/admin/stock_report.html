@@ -1,0 +1,168 @@
+{% extends 'core/base.html' %}
+
+{% block title %}Stock Report{% endblock %}
+
+{% block page_title %}Stock Report{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-12">
+        <div class="stat-card p-4">
+            <div class="d-flex justify-content-between align-items-center mb-4">
+                <h4>Stock Levels</h4>
+                <div class="d-flex gap-2">
+                    <select class="form-select" id="deliverySpotFilter" style="width: auto;">
+                        <option value="">All Delivery Spots</option>
+                        {% for spot in delivery_spots %}
+                        <option value="{{ spot.id }}">{{ spot.name }}</option>
+                        {% endfor %}
+                    </select>
+                    <button class="btn btn-outline-primary" onclick="exportToExcel()">
+                        <i class="fas fa-download me-2"></i>Export
+                    </button>
+                </div>
+            </div>
+
+            <div class="table-responsive">
+                <table class="table table-hover" id="stockTable">
+                    <thead>
+                        <tr>
+                            <th>Product</th>
+                            <th>Delivery Spot</th>
+                            <th>Current Stock</th>
+                            <th>Unit</th>
+                            <th>Last Updated</th>
+                            <th>Status</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for stock in stocks %}
+                        <tr data-delivery-spot="{{ stock.delivery_spot.id }}">
+                            <td>
+                                <strong>{{ stock.product.name }}</strong><br>
+                                <small class="text-muted">ETB {{ stock.product.price }}/{{ stock.product.unit }}</small>
+                            </td>
+                            <td>
+                                {{ stock.delivery_spot.name }}<br>
+                                <small class="text-muted">{{ stock.delivery_spot.sub_city }}</small>
+                            </td>
+                            <td>
+                                <strong>{{ stock.quantity }}</strong>
+                            </td>
+                            <td>{{ stock.product.get_unit_display }}</td>
+                            <td>{{ stock.last_updated|date:"M d, Y H:i" }}</td>
+                            <td>
+                                {% if stock.quantity > 10 %}
+                                <span class="badge bg-success">In Stock</span>
+                                {% elif stock.quantity > 0 %}
+                                <span class="badge bg-warning">Low Stock</span>
+                                {% else %}
+                                <span class="badge bg-danger">Out of Stock</span>
+                                {% endif %}
+                            </td>
+                            <td>
+                                <button class="btn btn-outline-primary btn-sm" data-bs-toggle="modal" 
+                                        data-bs-target="#stockHistoryModal{{ stock.id }}">
+                                    <i class="fas fa-chart-line"></i>
+                                </button>
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr>
+                            <td colspan="7" class="text-center">No stock data available</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Stock Summary Cards -->
+<div class="row mt-4">
+    <div class="col-xl-3 col-md-6 mb-4">
+        <div class="stat-card p-4 text-center">
+            <i class="fas fa-boxes fa-2x text-success mb-3"></i>
+            <h3>{{ total_products }}</h3>
+            <p class="text-muted mb-0">Total Products</p>
+        </div>
+    </div>
+    <div class="col-xl-3 col-md-6 mb-4">
+        <div class="stat-card p-4 text-center">
+            <i class="fas fa-warehouse fa-2x text-primary mb-3"></i>
+            <h3>{{ total_delivery_spots }}</h3>
+            <p class="text-muted mb-0">Delivery Spots</p>
+        </div>
+    </div>
+    <div class="col-xl-3 col-md-6 mb-4">
+        <div class="stat-card p-4 text-center">
+            <i class="fas fa-exclamation-triangle fa-2x text-warning mb-3"></i>
+            <h3>{{ low_stock_items }}</h3>
+            <p class="text-muted mb-0">Low Stock Items</p>
+        </div>
+    </div>
+    <div class="col-xl-3 col-md-6 mb-4">
+        <div class="stat-card p-4 text-center">
+            <i class="fas fa-times-circle fa-2x text-danger mb-3"></i>
+            <h3>{{ out_of_stock_items }}</h3>
+            <p class="text-muted mb-0">Out of Stock</p>
+        </div>
+    </div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const deliverySpotFilter = document.getElementById('deliverySpotFilter');
+    const stockTable = document.getElementById('stockTable');
+
+    deliverySpotFilter.addEventListener('change', function() {
+        const selectedSpot = this.value;
+        
+        stockTable.querySelectorAll('tbody tr').forEach(row => {
+            if (!selectedSpot || row.dataset.deliverySpot === selectedSpot) {
+                row.style.display = '';
+            } else {
+                row.style.display = 'none';
+            }
+        });
+    });
+});
+
+function exportToExcel() {
+    // Simple table export (for demo purposes)
+    const table = document.getElementById('stockTable');
+    let csv = [];
+    
+    // Headers
+    let headers = [];
+    table.querySelectorAll('thead th').forEach(th => {
+        headers.push(th.textContent.trim());
+    });
+    csv.push(headers.join(','));
+    
+    // Data
+    table.querySelectorAll('tbody tr').forEach(row => {
+        if (row.style.display !== 'none') {
+            let rowData = [];
+            row.querySelectorAll('td').forEach((cell, index) => {
+                if (index !== 6) { // Skip actions column
+                    rowData.push(cell.textContent.trim().replace(/,/g, ''));
+                }
+            });
+            csv.push(rowData.join(','));
+        }
+    });
+    
+    const csvString = csv.join('\n');
+    const blob = new Blob([csvString], { type: 'text/csv' });
+    const url = window.URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'stock_report.csv';
+    a.click();
+    window.URL.revokeObjectURL(url);
+}
+</script>
+{% endblock %}

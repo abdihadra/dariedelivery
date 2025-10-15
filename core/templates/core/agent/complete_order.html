@@ -1,0 +1,85 @@
+{% extends 'core/base.html' %}
+
+{% block title %}Complete Order{% endblock %}
+
+{% block page_title %}Complete Order #{{ order.id }}{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-md-8">
+        <div class="stat-card p-4">
+            <h4 class="text-center mb-4">Order Completion</h4>
+            
+            <!-- Order Summary -->
+            <div class="order-summary mb-4">
+                <h5>Order Details</h5>
+                <div class="row">
+                    <div class="col-md-6">
+                        <p><strong>Order ID:</strong> #{{ order.id }}</p>
+                        <p><strong>Customer:</strong> {{ order.customer.user.get_full_name }}</p>
+                        <p><strong>Phone:</strong> {{ order.customer.user.phone }}</p>
+                    </div>
+                    <div class="col-md-6">
+                        <p><strong>Total Amount:</strong> ETB {{ order.total_amount }}</p>
+                        <p><strong>Created:</strong> {{ order.created_at|date:"M d, Y" }}</p>
+                        <p><strong>Deadline:</strong> {{ order.deadline|date:"M d, Y" }}</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Order Items -->
+            <div class="order-items mb-4">
+                <h5>Order Items</h5>
+                <div class="table-responsive">
+                    <table class="table table-bordered">
+                        <thead>
+                            <tr>
+                                <th>Product</th>
+                                <th>Quantity</th>
+                                <th>Unit Price</th>
+                                <th>Total</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for item in order.orderitem_set.all %}
+                            <tr>
+                                <td>{{ item.product.name }}</td>
+                                <td>{{ item.quantity }} {{ item.product.unit }}</td>
+                                <td>ETB {{ item.unit_price }}</td>
+                                <td>ETB {{ item.quantity|floatformat:2|default:0|add:item.unit_price|floatformat:2 }}</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                        <tfoot>
+                            <tr>
+                                <th colspan="3" class="text-end">Grand Total:</th>
+                                <th>ETB {{ order.total_amount }}</th>
+                            </tr>
+                        </tfoot>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Confirmation Form -->
+            <div class="confirmation-section">
+                <div class="alert alert-warning">
+                    <i class="fas fa-exclamation-triangle me-2"></i>
+                    Please verify that the customer has received all items before completing this order.
+                </div>
+                
+                <form method="post">
+                    {% csrf_token %}
+                    <div class="d-grid gap-2 d-md-flex justify-content-md-end">
+                        <a href="{% url 'nfc_verification' %}" class="btn btn-secondary me-md-2">
+                            <i class="fas fa-arrow-left me-1"></i> Back
+                        </a>
+                        <button type="submit" class="btn btn-success">
+                            <i class="fas fa-check me-1"></i> Confirm Delivery
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

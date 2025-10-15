@@ -1,0 +1,1153 @@
+{% extends 'core/base.html' %}
+
+{% block title %}Customer Management{% endblock %}
+
+{% block page_title %}Customer Management{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-12">
+        <div class="stat-card">
+            <div class="d-flex justify-content-between align-items-center mb-4">
+                <h4 class="mb-0">Customers</h4>
+                <button class="btn btn-primary-custom" id="addCustomerBtnMain">
+                    <i class="fas fa-plus me-2"></i>Add Customer
+                </button>
+            </div>
+
+            <div class="table-responsive">
+                <table class="table table-hover table-custom" id="customersTable">
+                    <thead>
+                        <tr>
+                            <th>#</th>
+                            <th>Photo & Name</th>
+                            <th>Phone</th>
+                            <th>Type</th>
+                            <th>Woreda</th>
+                            <th>Delivery Spot</th>
+                            <th>NFC ID</th>
+                            <th>Status</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody id="customers-tbody">
+                        {% for customer in customers %}
+                        <tr id="customer-row-{{ customer.id }}">
+                            <td>{{ forloop.counter }}</td>
+                            <td>
+                                <div class="d-flex align-items-center">
+                                    {% if customer.user.photo %}
+                                        <img src="{{ customer.user.photo.url }}" 
+                                             alt="{{ customer.user.get_full_name }}" 
+                                             class="rounded-circle me-3"
+                                             style="width: 40px; height: 40px; object-fit: cover;">
+                                    {% else %}
+                                        <div class="user-avatar me-3">
+                                            {{ customer.user.get_full_name|default:customer.user.username|first|upper }}
+                                        </div>
+                                    {% endif %}
+                                    <div>
+                                        <strong>{{ customer.user.get_full_name }}</strong><br>
+                                        <small class="text-muted">{{ customer.user.email }}</small>
+                                    </div>
+                                </div>
+                            </td>
+                            <td>{{ customer.user.phone }}</td>
+                            <td>
+                                <span class="badge bg-{% if customer.customer_type == 'household' %}info{% else %}warning{% endif %} badge-custom">
+                                    {{ customer.get_customer_type_display }}
+                                </span>
+                            </td>
+                            <td>{{ customer.woreda.name }}</td>
+                            <td>{{ customer.delivery_spot.name }}</td>
+                            <td><code>{{ customer.nfc_id }}</code></td>
+                            <td><span class="badge bg-success badge-custom">Active</span></td>
+                            <td>
+                                <div class="btn-group btn-group-sm">
+                                    <button class="btn btn-outline-primary view-customer-btn" 
+                                            data-customer-id="{{ customer.id }}">
+                                        <i class="fas fa-eye"></i>
+                                    </button>
+                                    <button class="btn btn-outline-warning edit-customer-btn" 
+                                            data-customer-id="{{ customer.id }}">
+                                        <i class="fas fa-edit"></i>
+                                    </button>
+                                    <button class="btn btn-outline-danger delete-customer-btn" 
+                                            data-customer-id="{{ customer.id }}"
+                                            data-customer-name="{{ customer.user.get_full_name }}">
+                                        <i class="fas fa-trash"></i>
+                                    </button>
+                                </div>
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr id="no-customers-row">
+                            <td colspan="9" class="text-center py-4">
+                                <i class="fas fa-users fa-3x text-muted mb-3"></i>
+                                <h5 class="text-muted">No Customers Found</h5>
+                                <p class="text-muted">Click "Add Customer" to create your first customer.</p>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+/* Custom Modal Styles */
+.custom-modal-overlay {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background: rgba(0,0,0,0.5);
+    z-index: 1050;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+}
+
+.custom-modal-dialog {
+    max-width: 800px;
+    width: 100%;
+    margin: 0 auto;
+}
+
+.custom-modal-lg {
+    max-width: 900px;
+}
+
+.custom-modal-content {
+    background: white;
+    border-radius: 16px;
+    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.2);
+    overflow: hidden;
+    border: none;
+}
+
+.custom-modal-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 1.5rem;
+    border-bottom: 1px solid #e2e8f0;
+    background: white;
+}
+
+.custom-modal-title {
+    margin: 0;
+    font-size: 1.25rem;
+    font-weight: 600;
+    color: #1e293b;
+}
+
+.custom-close-btn {
+    background: none;
+    border: none;
+    font-size: 1.25rem;
+    line-height: 1;
+    color: #64748b;
+    cursor: pointer;
+    padding: 0.5rem;
+    border-radius: 8px;
+    transition: all 0.3s ease;
+}
+
+.custom-close-btn:hover {
+    background: #f1f5f9;
+    color: #475569;
+}
+
+.custom-modal-body {
+    max-height: 70vh;
+    overflow-y: auto;
+    padding: 1.5rem;
+}
+
+.custom-modal-footer {
+    padding: 1.5rem;
+    border-top: 1px solid #e2e8f0;
+    background: #f8fafc;
+    display: flex;
+    justify-content: flex-end;
+    gap: 0.75rem;
+}
+
+/* Form Styles */
+.form-section {
+    background: #f8fafc;
+    border-radius: 12px;
+    padding: 1.5rem;
+    margin-bottom: 1.5rem;
+    border: 1px solid #e2e8f0;
+}
+
+.form-section h6 {
+    color: #1e293b;
+    font-weight: 600;
+    margin-bottom: 1rem;
+    display: flex;
+    align-items: center;
+    font-size: 0.95rem;
+}
+
+.form-section h6 i {
+    margin-right: 0.75rem;
+    color: #667eea;
+    width: 20px;
+    text-align: center;
+}
+
+.form-label {
+    font-weight: 500;
+    color: #374151;
+    margin-bottom: 0.5rem;
+    font-size: 0.875rem;
+}
+
+.form-control, .form-select {
+    border: 1px solid #d1d5db;
+    border-radius: 8px;
+    padding: 0.75rem;
+    font-size: 0.875rem;
+    transition: all 0.2s;
+    background: white;
+}
+
+.form-control:focus, .form-select:focus {
+    border-color: #667eea;
+    box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+    outline: none;
+}
+
+.photo-upload-area {
+    border: 2px dashed #d1d5db;
+    border-radius: 12px;
+    padding: 1.5rem;
+    text-align: center;
+    transition: all 0.3s;
+    background: #fafafa;
+    cursor: pointer;
+}
+
+.photo-upload-area:hover {
+    border-color: #667eea;
+    background: #f0f4ff;
+}
+
+.photo-preview {
+    width: 100px;
+    height: 100px;
+    border-radius: 50%;
+    object-fit: cover;
+    border: 3px solid #e2e8f0;
+    margin: 0 auto 1rem;
+}
+
+.photo-placeholder {
+    width: 100px;
+    height: 100px;
+    border-radius: 50%;
+    background: #64748b;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: white;
+    font-size: 1.5rem;
+    margin: 0 auto 1rem;
+}
+
+.location-card {
+    background: white;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    overflow: hidden;
+}
+
+.location-card .card-body {
+    padding: 1.5rem;
+}
+
+.loading-container {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 200px;
+    flex-direction: column;
+}
+
+.custom-spinner {
+    width: 40px;
+    height: 40px;
+    border: 4px solid #f3f3f3;
+    border-top: 4px solid #667eea;
+    border-radius: 50%;
+    animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+    0% { transform: rotate(0deg); }
+    100% { transform: rotate(360deg); }
+}
+
+/* Service Provider Fields */
+.service-provider-fields {
+    background: #fff8e1;
+    border: 1px solid #ffecb3;
+    border-radius: 8px;
+    padding: 1.25rem;
+    margin-top: 1rem;
+}
+
+/* Responsive */
+@media (max-width: 768px) {
+    .custom-modal-dialog {
+        margin: 1rem;
+        max-width: calc(100% - 2rem);
+    }
+    
+    .form-section {
+        padding: 1rem;
+    }
+    
+    .custom-modal-body {
+        padding: 1rem;
+    }
+}
+</style>
+
+<script>
+// Custom Modal System
+class CustomerModal {
+    constructor() {
+        this.initStyles();
+    }
+
+    initStyles() {
+        const styles = `
+        .modal.fade .modal-dialog {
+            transition: none !important;
+            transform: none !important;
+        }
+        `;
+        if (!document.getElementById('customer-modal-styles')) {
+            const styleSheet = document.createElement('style');
+            styleSheet.id = 'customer-modal-styles';
+            styleSheet.textContent = styles;
+            document.head.appendChild(styleSheet);
+        }
+    }
+
+    createModal(title, content, footer = '', large = false) {
+        const overlay = document.createElement('div');
+        overlay.className = 'custom-modal-overlay';
+        
+        const dialog = document.createElement('div');
+        dialog.className = `custom-modal-dialog ${large ? 'custom-modal-lg' : ''}`;
+        
+        const modalContent = document.createElement('div');
+        modalContent.className = 'custom-modal-content';
+        modalContent.innerHTML = `
+            <div class="custom-modal-header">
+                <h5 class="custom-modal-title">${title}</h5>
+                <button type="button" class="custom-close-btn">
+                    <i class="fas fa-times"></i>
+                </button>
+            </div>
+            <div class="custom-modal-body">
+                ${content}
+            </div>
+            ${footer ? `<div class="custom-modal-footer">${footer}</div>` : ''}
+        `;
+        
+        dialog.appendChild(modalContent);
+        overlay.appendChild(dialog);
+        document.body.appendChild(overlay);
+        
+        return { overlay, dialog, modalContent };
+    }
+
+    setupModalEvents(overlay, dialog) {
+        const closeBtn = overlay.querySelector('.custom-close-btn');
+        
+        const closeModal = () => {
+            document.body.removeChild(overlay);
+        };
+        
+        closeBtn.addEventListener('click', closeModal);
+        overlay.addEventListener('click', (e) => {
+            if (e.target === overlay) closeModal();
+        });
+        
+        document.addEventListener('keydown', function escapeHandler(e) {
+            if (e.key === 'Escape') {
+                closeModal();
+                document.removeEventListener('keydown', escapeHandler);
+            }
+        });
+    }
+
+    // Add Customer - Professional Design
+    addCustomer() {
+        const { overlay, dialog, modalContent } = this.createModal(
+            '<i class="fas fa-user-plus me-2"></i>Add New Customer',
+            `
+            <div class="loading-container">
+                <div class="custom-spinner"></div>
+                <p class="mt-3 text-muted">Loading form...</p>
+            </div>
+            `,
+            `
+            <button type="button" class="btn btn-secondary" data-action="cancel">Cancel</button>
+            <button type="button" class="btn btn-primary-custom" data-action="save">
+                <i class="fas fa-save me-1"></i>Add Customer
+            </button>
+            `,
+            true
+        );
+
+        this.setupModalEvents(overlay, dialog);
+
+        const cancelBtn = modalContent.querySelector('[data-action="cancel"]');
+        const saveBtn = modalContent.querySelector('[data-action="save"]');
+        
+        cancelBtn.addEventListener('click', () => document.body.removeChild(overlay));
+
+        // Load the add customer form
+        const modalBody = modalContent.querySelector('.custom-modal-body');
+        modalBody.innerHTML = `
+            <form id="addCustomerForm" enctype="multipart/form-data">
+                {% csrf_token %}
+                
+                <div class="form-section">
+                    <h6><i class="fas fa-user-circle"></i>Account Information</h6>
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label class="form-label">Username *</label>
+                                {{ user_form.username }}
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label">Email</label>
+                                {{ user_form.email }}
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label">First Name *</label>
+                                {{ user_form.first_name }}
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label class="form-label">Last Name *</label>
+                                {{ user_form.last_name }}
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label">Phone *</label>
+                                {{ user_form.phone }}
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label">Password *</label>
+                                {{ user_form.password1 }}
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="row">
+    <div class="col-md-12">
+        <div class="photo-upload-area" id="photoUploadArea">
+            <div class="photo-preview-container">
+                <div class="photo-placeholder">
+                    <i class="fas fa-camera"></i>
+                </div>
+            </div>
+            <label class="form-label">Profile Photo</label>
+            {{ user_form.photo }}
+            <small class="form-text text-muted">Click to upload profile photo (optional)</small>
+        </div>
+    </div>
+</div>
+                </div>
+
+                <div class="form-section">
+                    <h6><i class="fas fa-info-circle"></i>Customer Details</h6>
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label class="form-label">Customer Type *</label>
+                                {{ customer_form.customer_type }}
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label">NFC ID *</label>
+                                <div class="input-group">
+                                    {{ customer_form.nfc_id }}
+                                    <button type="button" class="btn btn-outline-secondary" id="generateNfcBtn">
+                                        <i class="fas fa-sync"></i>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label class="form-label">House Number *</label>
+                                {{ customer_form.house_number }}
+                            </div>
+                            <div class="mb-3" id="familySizeField">
+                                <label class="form-label">Family Size</label>
+                                {{ customer_form.family_size }}
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Service Provider Fields (Hidden by default) -->
+                    <div id="serviceProviderFields" class="service-provider-fields" style="display: none;">
+                        <h6 class="text-warning mb-3"><i class="fas fa-building"></i>Business Information</h6>
+                        <div class="row">
+                            <div class="col-md-4">
+                                <div class="mb-3">
+                                    <label class="form-label">TIN Number</label>
+                                    {{ customer_form.tin }}
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <div class="mb-3">
+                                    <label class="form-label">License Number</label>
+                                    {{ customer_form.license_number }}
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <div class="mb-3">
+                                    <label class="form-label">Field of Work</label>
+                                    {{ customer_form.field_of_work }}
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="form-section">
+                    <h6><i class="fas fa-map-marker-alt"></i>Location Information</h6>
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label class="form-label">Sub City *</label>
+                                <input type="text" name="sub_city" class="form-control" required id="id_sub_city" placeholder="Enter sub city">
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label">Woreda *</label>
+                                <select name="woreda" class="form-control" required id="id_woreda">
+                                    <option value="">Select Woreda</option>
+                                    {% for woreda in woredas %}
+                                    <option value="{{ woreda.id }}" data-subcity="{{ woreda.sub_city }}">{{ woreda.name }}</option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label class="form-label">Delivery Spot *</label>
+                                <select name="delivery_spot" class="form-control" required id="id_delivery_spot">
+                                    <option value="">Select Delivery Spot</option>
+                                    {% for spot in delivery_spots %}
+                                    <option value="{{ spot.id }}" data-woreda="{{ spot.woreda.id }}">{{ spot.name }}</option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="form-section">
+                    <h6><i class="fas fa-location-arrow"></i>GPS Coordinates</h6>
+                    <div class="card location-card">
+                        <div class="card-body">
+                            <div class="row g-3">
+                                <div class="col-md-5">
+                                    <label class="form-label">Latitude</label>
+                                    {{ customer_form.latitude }}
+                                </div>
+                                <div class="col-md-5">
+                                    <label class="form-label">Longitude</label>
+                                    {{ customer_form.longitude }}
+                                </div>
+                                <div class="col-md-2 d-flex align-items-end">
+                                    <button type="button" class="btn btn-outline-primary w-100" id="getCurrentLocationBtn">
+                                        <i class="fas fa-location-arrow me-1"></i>Get Location
+                                    </button>
+                                </div>
+                            </div>
+                            <small class="form-text text-muted mt-2 d-block">
+                                <i class="fas fa-info-circle me-1"></i>
+                                Click "Get Location" to automatically fill your current coordinates
+                            </small>
+                        </div>
+                    </div>
+                </div>
+            </form>
+        `;
+
+        // Initialize form controls
+        this.initAddFormControls(modalBody);
+        
+        // Setup form submission
+        saveBtn.addEventListener('click', () => {
+            const form = modalBody.querySelector('#addCustomerForm');
+            this.submitAddForm(form, saveBtn, overlay);
+        });
+    }
+
+    // Initialize Add Form Controls
+    initAddFormControls(container) {
+        // NFC Generation
+        const generateNfcBtn = container.querySelector('#generateNfcBtn');
+        const nfcField = container.querySelector('#id_nfc_id');
+        if (generateNfcBtn && nfcField) {
+            generateNfcBtn.addEventListener('click', () => {
+                const randomNfc = 'NFC' + Math.random().toString(36).substr(2, 9).toUpperCase();
+                nfcField.value = randomNfc;
+            });
+        }
+
+        // Woreda and Sub City handling
+        const woredaSelect = container.querySelector('#id_woreda');
+        const subCityInput = container.querySelector('#id_sub_city');
+        if (woredaSelect && subCityInput) {
+            woredaSelect.addEventListener('change', function() {
+                const selectedOption = this.options[this.selectedIndex];
+                const subCity = selectedOption.dataset.subcity;
+                if (subCity) {
+                    subCityInput.value = subCity;
+                }
+            });
+        }
+
+        // Customer type handling
+        const customerType = container.querySelector('#id_customer_type');
+        const familySizeField = container.querySelector('#familySizeField');
+        const serviceProviderFields = container.querySelector('#serviceProviderFields');
+        
+        if (customerType && familySizeField && serviceProviderFields) {
+            // Set initial state
+            this.toggleCustomerTypeFields(customerType.value, familySizeField, serviceProviderFields);
+            
+            customerType.addEventListener('change', (e) => {
+                this.toggleCustomerTypeFields(e.target.value, familySizeField, serviceProviderFields);
+            });
+        }
+
+        // Current Location functionality
+        this.setupCurrentLocation(container);
+
+        // Photo preview
+        const photoInput = container.querySelector('#id_photo');
+        const photoPreview = container.querySelector('.photo-preview-container');
+        if (photoInput && photoPreview) {
+            photoInput.addEventListener('change', function(e) {
+                const file = e.target.files[0];
+                if (file) {
+                    const reader = new FileReader();
+                    reader.onload = function(e) {
+                        photoPreview.innerHTML = `<img src="${e.target.result}" class="photo-preview" alt="Preview">`;
+                    };
+                    reader.readAsDataURL(file);
+                }
+            });
+        }
+    }
+
+    // Toggle fields based on customer type
+    toggleCustomerTypeFields(customerType, familySizeField, serviceProviderFields) {
+        if (customerType === 'household') {
+            familySizeField.style.display = 'block';
+            serviceProviderFields.style.display = 'none';
+        } else if (customerType === 'service_provider') {
+            familySizeField.style.display = 'none';
+            serviceProviderFields.style.display = 'block';
+        } else {
+            familySizeField.style.display = 'none';
+            serviceProviderFields.style.display = 'none';
+        }
+    }
+
+    // Setup Current Location
+    setupCurrentLocation(container) {
+        const getLocationBtn = container.querySelector('#getCurrentLocationBtn');
+        const latitudeField = container.querySelector('#id_latitude');
+        const longitudeField = container.querySelector('#id_longitude');
+        
+        if (!getLocationBtn || !latitudeField || !longitudeField) return;
+        
+        getLocationBtn.addEventListener('click', () => {
+            this.getCurrentLocation(getLocationBtn, latitudeField, longitudeField);
+        });
+    }
+
+    // Get Current Location
+    getCurrentLocation(button, latField, lngField) {
+        const originalText = button.innerHTML;
+        
+        // Show loading state
+        button.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>';
+        button.disabled = true;
+        
+        if (!navigator.geolocation) {
+            this.showAlert('error', 'Geolocation is not supported by your browser.');
+            button.innerHTML = originalText;
+            button.disabled = false;
+            return;
+        }
+        
+        const success = (position) => {
+            const lat = position.coords.latitude;
+            const lng = position.coords.longitude;
+            
+            // Fill the fields
+            latField.value = lat.toFixed(6);
+            lngField.value = lng.toFixed(6);
+            
+            this.showAlert('success', 'Location obtained successfully!');
+            button.innerHTML = originalText;
+            button.disabled = false;
+        };
+        
+        const error = (err) => {
+            let message = 'Unable to retrieve your location. ';
+            switch(err.code) {
+                case err.PERMISSION_DENIED:
+                    message += 'Please allow location access in your browser settings.';
+                    break;
+                case err.POSITION_UNAVAILABLE:
+                    message += 'Location information is unavailable.';
+                    break;
+                case err.TIMEOUT:
+                    message += 'Location request timed out.';
+                    break;
+                default:
+                    message += 'An unknown error occurred.';
+                    break;
+            }
+            this.showAlert('error', message);
+            button.innerHTML = originalText;
+            button.disabled = false;
+        };
+        
+        navigator.geolocation.getCurrentPosition(success, error, {
+            enableHighAccuracy: true,
+            timeout: 10000,
+            maximumAge: 60000
+        });
+    }
+
+    // Submit Add Form
+    submitAddForm(form, saveBtn, overlay) {
+        const originalText = saveBtn.innerHTML;
+        saveBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Saving...';
+        saveBtn.disabled = true;
+        
+        const formData = new FormData(form);
+        
+        const xhr = new XMLHttpRequest();
+        xhr.open('POST', '{% url "add_customer_ajax" %}');
+        xhr.setRequestHeader('X-Requested-With', 'XMLHttpRequest');
+        xhr.setRequestHeader('X-CSRFToken', form.querySelector('[name=csrfmiddlewaretoken]').value);
+        
+        xhr.onload = () => {
+            if (xhr.status === 200) {
+                const response = JSON.parse(xhr.responseText);
+                if (response.success) {
+                    this.showAlert('success', response.message);
+                    document.body.removeChild(overlay);
+                    this.addCustomerRow(response.customer);
+                } else {
+                    this.showAlert('error', response.message || 'Error adding customer');
+                }
+            } else {
+                this.showAlert('error', 'Error adding customer. Please try again.');
+            }
+            saveBtn.innerHTML = originalText;
+            saveBtn.disabled = false;
+        };
+        
+        xhr.onerror = () => {
+            this.showAlert('error', 'Network error occurred. Please check your connection.');
+            saveBtn.innerHTML = originalText;
+            saveBtn.disabled = false;
+        };
+        
+        xhr.send(formData);
+    }
+
+    // Add this missing method
+    addCustomerRow(customerData) {
+        const tbody = document.getElementById('customers-tbody');
+        const noCustomersRow = document.getElementById('no-customers-row');
+        
+        if (noCustomersRow) {
+            noCustomersRow.remove();
+        }
+        
+        let photoHtml = '';
+        if (customerData.photo_url) {
+            photoHtml = `<img src="${customerData.photo_url}" alt="${customerData.full_name}" class="rounded-circle me-3" style="width: 40px; height: 40px; object-fit: cover;">`;
+        } else {
+            photoHtml = `<div class="user-avatar me-3">${customerData.full_name.charAt(0).toUpperCase()}</div>`;
+        }
+        
+        const newRow = document.createElement('tr');
+        newRow.id = `customer-row-${customerData.id}`;
+        newRow.innerHTML = `
+            <td>${tbody.children.length + 1}</td>
+            <td>
+                <div class="d-flex align-items-center">
+                    ${photoHtml}
+                    <div>
+                        <strong>${customerData.full_name}</strong><br>
+                        <small class="text-muted">${customerData.email}</small>
+                    </div>
+                </div>
+            </td>
+            <td>${customerData.phone}</td>
+            <td>
+                <span class="badge bg-${customerData.customer_type === 'household' ? 'info' : 'warning'} badge-custom">
+                    ${customerData.customer_type_display}
+                </span>
+            </td>
+            <td>${customerData.woreda_name}</td>
+            <td>${customerData.delivery_spot_name}</td>
+            <td><code>${customerData.nfc_id}</code></td>
+            <td><span class="badge bg-success badge-custom">Active</span></td>
+            <td>
+                <div class="btn-group btn-group-sm">
+                    <button class="btn btn-outline-primary view-customer-btn" 
+                            data-customer-id="${customerData.id}">
+                        <i class="fas fa-eye"></i>
+                    </button>
+                    <button class="btn btn-outline-warning edit-customer-btn" 
+                            data-customer-id="${customerData.id}">
+                        <i class="fas fa-edit"></i>
+                    </button>
+                    <button class="btn btn-outline-danger delete-customer-btn" 
+                            data-customer-id="${customerData.id}"
+                            data-customer-name="${customerData.full_name}">
+                        <i class="fas fa-trash"></i>
+                    </button>
+                </div>
+            </td>
+        `;
+        
+        tbody.appendChild(newRow);
+        
+        // Add event listeners to new buttons
+        this.attachRowEventListeners(newRow, customerData.id, customerData.full_name);
+    }
+
+    // Attach event listeners to row buttons
+    attachRowEventListeners(row, customerId, customerName) {
+        row.querySelector('.view-customer-btn').addEventListener('click', () => {
+            this.viewCustomer(customerId);
+        });
+        
+        row.querySelector('.edit-customer-btn').addEventListener('click', () => {
+            this.editCustomer(customerId);
+        });
+        
+        row.querySelector('.delete-customer-btn').addEventListener('click', function() {
+            deleteCustomer(customerId, customerName);
+        });
+    }
+
+    // View Customer
+    viewCustomer(customerId) {
+        const { overlay, dialog, modalContent } = this.createModal(
+            '<i class="fas fa-user me-2"></i>Customer Details',
+            `
+            <div class="loading-container">
+                <div class="custom-spinner"></div>
+                <p class="mt-3 text-muted">Loading customer details...</p>
+            </div>
+            `,
+            '<button type="button" class="btn btn-secondary" data-action="close">Close</button>'
+        );
+
+        this.setupModalEvents(overlay, dialog);
+
+        const closeBtn = modalContent.querySelector('[data-action="close"]');
+        closeBtn.addEventListener('click', () => document.body.removeChild(overlay));
+
+        const xhr = new XMLHttpRequest();
+        xhr.open('GET', `/customers/view/${customerId}/`);
+        xhr.setRequestHeader('X-Requested-With', 'XMLHttpRequest');
+        
+        xhr.onload = () => {
+            const modalBody = modalContent.querySelector('.custom-modal-body');
+            if (xhr.status === 200) {
+                const response = JSON.parse(xhr.responseText);
+                modalBody.innerHTML = response.html;
+            } else {
+                modalBody.innerHTML = '<div class="alert alert-danger">Error loading customer details</div>';
+            }
+        };
+        
+        xhr.send();
+    }
+
+    // Edit Customer
+    editCustomer(customerId) {
+        const { overlay, dialog, modalContent } = this.createModal(
+            '<i class="fas fa-edit me-2"></i>Edit Customer',
+            `
+            <div class="loading-container">
+                <div class="custom-spinner"></div>
+                <p class="mt-3 text-muted">Loading edit form...</p>
+            </div>
+            `,
+            `
+            <button type="button" class="btn btn-secondary" data-action="cancel">Cancel</button>
+            <button type="button" class="btn btn-primary-custom" data-action="save">
+                <i class="fas fa-save me-1"></i>Update Customer
+            </button>
+            `,
+            true
+        );
+
+        this.setupModalEvents(overlay, dialog);
+
+        const cancelBtn = modalContent.querySelector('[data-action="cancel"]');
+        const saveBtn = modalContent.querySelector('[data-action="save"]');
+        
+        cancelBtn.addEventListener('click', () => document.body.removeChild(overlay));
+
+        const xhr = new XMLHttpRequest();
+        xhr.open('GET', `/customers/edit/${customerId}/`);
+        xhr.setRequestHeader('X-Requested-With', 'XMLHttpRequest');
+        
+        xhr.onload = () => {
+            const modalBody = modalContent.querySelector('.custom-modal-body');
+            if (xhr.status === 200) {
+                const response = JSON.parse(xhr.responseText);
+                modalBody.innerHTML = response.html;
+                
+                // Setup form submission
+                const form = modalBody.querySelector('form');
+                if (form) {
+                    saveBtn.addEventListener('click', () => {
+                        this.submitEditForm(form, customerId, saveBtn, overlay);
+                    });
+                }
+                
+            } else {
+                modalBody.innerHTML = '<div class="alert alert-danger">Error loading edit form</div>';
+            }
+        };
+        
+        xhr.send();
+    }
+
+    // Submit Edit Form
+    submitEditForm(form, customerId, saveBtn, overlay) {
+        const originalText = saveBtn.innerHTML;
+        saveBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Updating...';
+        saveBtn.disabled = true;
+        
+        const formData = new FormData(form);
+        
+        const xhr = new XMLHttpRequest();
+        xhr.open('POST', `/customers/update/${customerId}/`);
+        xhr.setRequestHeader('X-Requested-With', 'XMLHttpRequest');
+        xhr.setRequestHeader('X-CSRFToken', form.querySelector('[name=csrfmiddlewaretoken]').value);
+        
+        xhr.onload = () => {
+            if (xhr.status === 200) {
+                const response = JSON.parse(xhr.responseText);
+                if (response.success) {
+                    this.showAlert('success', response.message);
+                    document.body.removeChild(overlay);
+                    this.updateCustomerRow(response.customer);
+                } else {
+                    this.showAlert('error', response.message);
+                }
+            } else {
+                this.showAlert('error', 'Error updating customer.');
+            }
+            saveBtn.innerHTML = originalText;
+            saveBtn.disabled = false;
+        };
+        
+        xhr.onerror = () => {
+            this.showAlert('error', 'Network error occurred.');
+            saveBtn.innerHTML = originalText;
+            saveBtn.disabled = false;
+        };
+        
+        xhr.send(formData);
+    }
+
+    // Update customer row
+    updateCustomerRow(customerData) {
+        const row = document.getElementById(`customer-row-${customerData.id}`);
+        if (row) {
+            let photoHtml = '';
+            if (customerData.photo_url) {
+                photoHtml = `<img src="${customerData.photo_url}" alt="${customerData.full_name}" class="rounded-circle me-3" style="width: 40px; height: 40px; object-fit: cover;">`;
+            } else {
+                photoHtml = `<div class="user-avatar me-3">${customerData.full_name.charAt(0).toUpperCase()}</div>`;
+            }
+            
+            row.cells[1].innerHTML = `
+                <div class="d-flex align-items-center">
+                    ${photoHtml}
+                    <div>
+                        <strong>${customerData.full_name}</strong><br>
+                        <small class="text-muted">${customerData.email}</small>
+                    </div>
+                </div>
+            `;
+            row.cells[2].textContent = customerData.phone;
+            row.cells[3].innerHTML = `<span class="badge bg-${customerData.customer_type === 'household' ? 'info' : 'warning'} badge-custom">${customerData.customer_type_display}</span>`;
+            row.cells[4].textContent = customerData.woreda_name;
+            row.cells[5].textContent = customerData.delivery_spot_name;
+            row.cells[6].innerHTML = `<code>${customerData.nfc_id}</code>`;
+        }
+    }
+
+    showAlert(type, message) {
+        // Remove any existing alerts first
+        const existingAlerts = document.querySelectorAll('.custom-alert');
+        existingAlerts.forEach(alert => alert.remove());
+        
+        const alertDiv = document.createElement('div');
+        alertDiv.className = `alert alert-${type === 'success' ? 'success' : 'danger'} alert-custom position-fixed`;
+        alertDiv.style.cssText = `
+            top: 20px;
+            right: 20px;
+            z-index: 1060;
+            min-width: 300px;
+            max-width: 400px;
+        `;
+        alertDiv.innerHTML = `
+            <div class="d-flex align-items-center">
+                <i class="fas fa-${type === 'success' ? 'check-circle' : 'exclamation-circle'} me-2"></i>
+                <div class="flex-grow-1">${message}</div>
+                <button type="button" class="btn-close ms-2" onclick="this.parentElement.parentElement.remove()"></button>
+            </div>
+        `;
+        document.body.appendChild(alertDiv);
+        setTimeout(() => {
+            if (alertDiv.parentElement) {
+                alertDiv.remove();
+            }
+        }, 5000);
+    }
+}
+
+// Initialize modal system
+const customerModal = new CustomerModal();
+
+// Delete customer function
+function deleteCustomer(customerId, customerName) {
+    if (!confirm(`Are you sure you want to delete customer "${customerName}"? This action cannot be undone.`)) {
+        return;
+    }
+    
+    const btn = document.querySelector(`[data-customer-id="${customerId}"].delete-customer-btn`);
+    const originalBtnText = btn.innerHTML;
+    
+    btn.innerHTML = '<span class="spinner-border spinner-border-sm"></span>';
+    btn.disabled = true;
+    
+    const formData = new FormData();
+    formData.append('csrfmiddlewaretoken', '{{ csrf_token }}');
+    
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', `/customers/delete/${customerId}/`);
+    xhr.setRequestHeader('X-Requested-With', 'XMLHttpRequest');
+    xhr.setRequestHeader('X-CSRFToken', '{{ csrf_token }}');
+    
+    xhr.onload = function() {
+        if (xhr.status === 200) {
+            const response = JSON.parse(xhr.responseText);
+            if (response.success) {
+                customerModal.showAlert('success', response.message);
+                removeCustomerRow(customerId);
+            } else {
+                customerModal.showAlert('error', response.message);
+                btn.innerHTML = originalBtnText;
+                btn.disabled = false;
+            }
+        } else {
+            customerModal.showAlert('error', 'Error deleting customer.');
+            btn.innerHTML = originalBtnText;
+            btn.disabled = false;
+        }
+    };
+    
+    xhr.onerror = function() {
+        customerModal.showAlert('error', 'Network error occurred.');
+        btn.innerHTML = originalBtnText;
+        btn.disabled = false;
+    };
+    
+    xhr.send(formData);
+}
+
+function removeCustomerRow(customerId) {
+    const row = document.getElementById(`customer-row-${customerId}`);
+    if (row) {
+        row.style.transition = 'all 0.3s ease';
+        row.style.opacity = '0.5';
+        setTimeout(() => {
+            row.remove();
+            const tbody = document.getElementById('customers-tbody');
+            if (tbody.children.length === 0) {
+                tbody.innerHTML = `
+                    <tr id="no-customers-row">
+                        <td colspan="9" class="text-center py-4">
+                            <i class="fas fa-users fa-3x text-muted mb-3"></i>
+                            <h5 class="text-muted">No Customers Found</h5>
+                            <p class="text-muted">Click "Add Customer" to create your first customer.</p>
+                        </td>
+                    </tr>
+                `;
+            }
+        }, 300);
+    }
+}
+
+// Initialize event listeners
+document.addEventListener('DOMContentLoaded', function() {
+    // Add customer button
+    document.getElementById('addCustomerBtnMain').addEventListener('click', function() {
+        customerModal.addCustomer();
+    });
+
+    // View customer buttons
+    document.querySelectorAll('.view-customer-btn').forEach(btn => {
+        btn.addEventListener('click', function() {
+            const customerId = this.dataset.customerId;
+            customerModal.viewCustomer(customerId);
+        });
+    });
+
+    // Edit customer buttons  
+    document.querySelectorAll('.edit-customer-btn').forEach(btn => {
+        btn.addEventListener('click', function() {
+            const customerId = this.dataset.customerId;
+            customerModal.editCustomer(customerId);
+        });
+    });
+
+    // Delete customer buttons
+    document.querySelectorAll('.delete-customer-btn').forEach(btn => {
+        btn.addEventListener('click', function() {
+            const customerId = this.dataset.customerId;
+            const customerName = this.dataset.customerName;
+            deleteCustomer(customerId, customerName);
+        });
+    });
+});
+</script>
+{% endblock %}

@@ -1,0 +1,377 @@
+{% extends 'core/base.html' %}
+
+{% block title %}Agent Management{% endblock %}
+
+{% block page_title %}Delivery Agent Management{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-12">
+        <div class="stat-card p-4">
+            <div class="d-flex justify-content-between align-items-center mb-4">
+                <h4>Delivery Agents</h4>
+                <button class="btn btn-primary-custom" data-bs-toggle="modal" data-bs-target="#addAgentModal">
+                    <i class="fas fa-user-plus me-2"></i>Add Agent
+                </button>
+            </div>
+
+            <!-- Agents Table -->
+            <div class="table-responsive">
+                <table class="table table-hover">
+                    <thead>
+                        <tr>
+                            <th>#</th>
+                            <th>Agent</th>
+                            <th>Username</th>
+                            <th>Phone</th>
+                            <th>Woreda</th>
+                            <th>Location</th>
+                            <th>Customers</th>
+                            <th>Status</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for agent in agents %}
+                        <tr>
+                            <td>{{ forloop.counter }}</td>
+                            <td>
+                                <div class="d-flex align-items-center">
+                                    <div class="user-avatar me-3">
+                                        {{ agent.user.get_full_name|default:agent.name|first|upper }}
+                                    </div>
+                                    <div>
+                                        <strong>{{ agent.name }}</strong><br>
+                                        <small class="text-muted">{{ agent.user.get_full_name }}</small>
+                                    </div>
+                                </div>
+                            </td>
+                            <td>
+                                <code>{{ agent.user.username }}</code>
+                            </td>
+                            <td>{{ agent.phone }}</td>
+                            <td>{{ agent.woreda.name }}</td>
+                            <td>
+                                <small class="text-muted">
+                                    <i class="fas fa-map-marker-alt text-danger"></i>
+                                    {{ agent.sub_city }}
+                                </small>
+                            </td>
+                            <td>
+                                <span class="badge bg-primary">{{ agent.customer_set.count }}</span>
+                            </td>
+                            <td>
+                                <span class="badge bg-success">Active</span>
+                            </td>
+                            <td>
+                                <div class="btn-group btn-group-sm">
+                                    <button class="btn btn-outline-primary">
+                                        <i class="fas fa-eye"></i>
+                                    </button>
+                                    <button class="btn btn-outline-warning">
+                                        <i class="fas fa-edit"></i>
+                                    </button>
+                                    <button class="btn btn-outline-info" onclick="resetAgentPassword({{ agent.id }})">
+                                        <i class="fas fa-key"></i>
+                                    </button>
+                                </div>
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr>
+                            <td colspan="9" class="text-center py-4">
+                                <i class="fas fa-user-tie fa-3x text-muted mb-3"></i>
+                                <h5 class="text-muted">No Delivery Agents</h5>
+                                <p class="text-muted">No delivery agents have been created yet.</p>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Add Agent Modal -->
+<!-- Add Agent Modal -->
+<div class="modal fade" id="addAgentModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Add New Delivery Agent</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form method="post" id="agentForm" onsubmit="return validateAgentForm()">
+                {% csrf_token %}
+                <div class="modal-body">
+                    <h6 class="mb-3">Account Information</h6>
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label class="form-label">Username *</label>
+                                <input type="text" name="username" class="form-control" required 
+                                       placeholder="Enter username" id="usernameField">
+                                <div class="form-text">Username will be used for login</div>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label class="form-label">Password *</label>
+                                <input type="password" name="password" class="form-control" required 
+                                       placeholder="Enter password" minlength="6" id="passwordField">
+                                <div class="form-text">Minimum 6 characters</div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label class="form-label">First Name</label>
+                                <input type="text" name="first_name" class="form-control" 
+                                       placeholder="Enter first name">
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label class="form-label">Last Name</label>
+                                <input type="text" name="last_name" class="form-control" 
+                                       placeholder="Enter last name">
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label class="form-label">Email</label>
+                                <input type="email" name="email" class="form-control" 
+                                       placeholder="Enter email address">
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label class="form-label">Phone *</label>
+                                <input type="text" name="phone" class="form-control" required 
+                                       placeholder="Enter phone number" id="phoneField">
+                            </div>
+                        </div>
+                    </div>
+
+                    <hr class="my-4">
+                    <h6 class="mb-3">Agent Details</h6>
+                    
+                    <div class="mb-3">
+                        <label class="form-label">Delivery Spot Name *</label>
+                        <input type="text" name="name" class="form-control" required 
+                               placeholder="Enter delivery spot name">
+                    </div>
+
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label class="form-label">Woreda *</label>
+                                <select name="woreda" class="form-control" required id="woredaField">
+                                    <option value="">Select Woreda</option>
+                                    {% for woreda in woredas %}
+                                    <option value="{{ woreda.id }}">{{ woreda.name }}</option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label class="form-label">Sub City *</label>
+                                <input type="text" name="sub_city" class="form-control" required 
+                                       placeholder="Enter sub city">
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label class="form-label">Latitude</label>
+                                <div class="input-group">
+                                    <input type="number" name="latitude" class="form-control" step="0.000001"
+                                           placeholder="Enter latitude" id="latitudeField">
+                                    <button type="button" class="btn btn-outline-primary" onclick="getCurrentLocation()">
+                                        <i class="fas fa-location-arrow"></i>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label class="form-label">Longitude</label>
+                                <input type="number" name="longitude" class="form-control" step="0.000001"
+                                       placeholder="Enter longitude" id="longitudeField">
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary-custom" id="submitButton">
+                        <i class="fas fa-user-plus me-2"></i>Create Agent
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script>
+function validateAgentForm() {
+    const form = document.getElementById('agentForm');
+    const submitButton = document.getElementById('submitButton');
+    
+    // Check if all required fields are filled
+    const requiredFields = form.querySelectorAll('[required]');
+    let allFilled = true;
+    
+    requiredFields.forEach(field => {
+        if (!field.value.trim()) {
+            allFilled = false;
+            field.classList.add('is-invalid');
+        } else {
+            field.classList.remove('is-invalid');
+        }
+    });
+    
+    if (!allFilled) {
+        alert('Please fill all required fields.');
+        return false;
+    }
+    
+    // Check password length
+    const password = document.getElementById('passwordField').value;
+    if (password.length < 6) {
+        alert('Password must be at least 6 characters long.');
+        return false;
+    }
+    
+    // Show loading state
+    submitButton.innerHTML = '<span class="loading-spinner"></span> Creating Agent...';
+    submitButton.disabled = true;
+    
+    return true;
+}
+
+function getCurrentLocation() {
+    const latField = document.getElementById('latitudeField');
+    const lngField = document.getElementById('longitudeField');
+    
+    if (navigator.geolocation) {
+        // Show loading state for location button
+        const locationButton = event.target;
+        const originalHTML = locationButton.innerHTML;
+        locationButton.innerHTML = '<span class="loading-spinner" style="width: 12px; height: 12px;"></span>';
+        locationButton.disabled = true;
+        
+        navigator.geolocation.getCurrentPosition(
+            function(position) {
+                latField.value = position.coords.latitude.toFixed(6);
+                lngField.value = position.coords.longitude.toFixed(6);
+                locationButton.innerHTML = originalHTML;
+                locationButton.disabled = false;
+            }, 
+            function(error) {
+                alert('Unable to get your location. Please enter coordinates manually.');
+                locationButton.innerHTML = originalHTML;
+                locationButton.disabled = false;
+            }
+        );
+    } else {
+        alert('Geolocation is not supported by this browser.');
+    }
+}
+
+function resetAgentPassword(agentId) {
+    if (confirm('Are you sure you want to reset this agent\'s password?')) {
+        // AJAX call to reset password
+        fetch(`/reset-agent-password/${agentId}/`, {
+            method: 'POST',
+            headers: {
+                'X-CSRFToken': '{{ csrf_token }}',
+                'Content-Type': 'application/json',
+            }
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                alert(`Password reset successfully! New password: ${data.new_password}`);
+            } else {
+                alert('Error resetting password.');
+            }
+        })
+        .catch(error => {
+            alert('Error resetting password.');
+        });
+    }
+}
+
+// Auto-generate username from phone number
+document.getElementById('phoneField').addEventListener('blur', function() {
+    const phone = this.value;
+    const usernameField = document.getElementById('usernameField');
+    
+    if (phone && !usernameField.value) {
+        // Clean phone number and create username
+        const cleanPhone = phone.replace(/\D/g, '');
+        if (cleanPhone.length >= 9) {
+            usernameField.value = 'agent_' + cleanPhone;
+        }
+    }
+});
+
+// Reset form when modal is closed
+document.getElementById('addAgentModal').addEventListener('hidden.bs.modal', function () {
+    const form = document.getElementById('agentForm');
+    form.reset();
+    
+    // Re-enable submit button if it was disabled
+    const submitButton = document.getElementById('submitButton');
+    submitButton.innerHTML = '<i class="fas fa-user-plus me-2"></i>Create Agent';
+    submitButton.disabled = false;
+});
+
+// Real-time validation for required fields
+document.querySelectorAll('#agentForm [required]').forEach(field => {
+    field.addEventListener('input', function() {
+        if (this.value.trim()) {
+            this.classList.remove('is-invalid');
+        }
+    });
+});
+</script>
+
+<style>
+.loading-spinner {
+    display: inline-block;
+    width: 16px;
+    height: 16px;
+    border: 2px solid #f3f3f3;
+    border-top: 2px solid #667eea;
+    border-radius: 50%;
+    animation: spin 1s linear infinite;
+    margin-right: 8px;
+}
+
+@keyframes spin {
+    0% { transform: rotate(0deg); }
+    100% { transform: rotate(360deg); }
+}
+
+.is-invalid {
+    border-color: #dc3545 !important;
+}
+
+.form-text {
+    font-size: 0.75rem;
+    color: #6c757d;
+}
+</style>
+
+{% endblock %}

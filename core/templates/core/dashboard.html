@@ -1,0 +1,325 @@
+{% extends 'core/base.html' %}
+{% load static %}
+
+{% block title %}Dashboard - Delivery Management System{% endblock %}
+
+{% block page_title %}Dashboard{% endblock %}
+
+{% block content %}
+<div class="row">
+    {% if user.role == 'admin' %}
+        <!-- Admin Dashboard -->
+        <div class="col-12 mb-4">
+            <div class="row">
+                <div class="col-xl-3 col-md-6 mb-4">
+                    <div class="stat-card p-4">
+                        <div class="d-flex align-items-center">
+                            <div class="flex-grow-1">
+                                <h5 class="text-muted fw-normal">Total Customers</h5>
+                                <h3 class="mb-0">{{ total_customers }}</h3>
+                            </div>
+                            <div class="flex-shrink-0">
+                                <i class="fas fa-users fa-2x text-primary"></i>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-xl-3 col-md-6 mb-4">
+                    <div class="stat-card p-4">
+                        <div class="d-flex align-items-center">
+                            <div class="flex-grow-1">
+                                <h5 class="text-muted fw-normal">Delivery Agents</h5>
+                                <h3 class="mb-0">{{ total_agents }}</h3>
+                            </div>
+                            <div class="flex-shrink-0">
+                                <i class="fas fa-user-tie fa-2x text-success"></i>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-xl-3 col-md-6 mb-4">
+                    <div class="stat-card p-4">
+                        <div class="d-flex align-items-center">
+                            <div class="flex-grow-1">
+                                <h5 class="text-muted fw-normal">Total Orders</h5>
+                                <h3 class="mb-0">{{ total_orders }}</h3>
+                            </div>
+                            <div class="flex-shrink-0">
+                                <i class="fas fa-shopping-cart fa-2x text-info"></i>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-xl-3 col-md-6 mb-4">
+                    <div class="stat-card p-4">
+                        <div class="d-flex align-items-center">
+                            <div class="flex-grow-1">
+                                <h5 class="text-muted fw-normal">Total Revenue</h5>
+                                <h3 class="mb-0">ETB {{ revenue|floatformat:2 }}</h3>
+                            </div>
+                            <div class="flex-shrink-0">
+                                <i class="fas fa-chart-line fa-2x text-warning"></i>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Recent Orders -->
+        <div class="col-12">
+            <div class="stat-card p-4">
+                <h4 class="mb-4">Recent Orders</h4>
+                <div class="table-responsive">
+                    <table class="table table-hover">
+                        <thead>
+                            <tr>
+                                <th>Order ID</th>
+                                <th>Customer</th>
+                                <th>Delivery Spot</th>
+                                <th>Amount</th>
+                                <th>Status</th>
+                                <th>Date</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for order in recent_orders %}
+                            <tr>
+                                <td>#{{ order.id }}</td>
+                                <td>{{ order.customer.user.get_full_name }}</td>
+                                <td>{{ order.delivery_spot.name }}</td>
+                                <td>ETB {{ order.total_amount }}</td>
+                                <td>
+                                    <span class="badge bg-{% if order.status == 'delivered' %}success{% elif order.status == 'pending' %}warning{% else %}info{% endif %}">
+                                        {{ order.get_status_display }}
+                                    </span>
+                                </td>
+                                <td>{{ order.created_at|date:"M d, Y" }}</td>
+                            </tr>
+                            {% empty %}
+                            <tr>
+                                <td colspan="6" class="text-center">No orders found</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+    {% elif user.role == 'agent' %}
+        <!-- Agent Dashboard -->
+        <div class="col-12 mb-4">
+            <div class="row">
+                <div class="col-xl-4 col-md-6 mb-4">
+                    <div class="stat-card p-4">
+                        <div class="d-flex align-items-center">
+                            <div class="flex-grow-1">
+                                <h5 class="text-muted fw-normal">Pending Orders</h5>
+                                <h3 class="mb-0">{{ pending_orders }}</h3>
+                            </div>
+                            <div class="flex-shrink-0">
+                                <i class="fas fa-clock fa-2x text-warning"></i>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-xl-4 col-md-6 mb-4">
+                    <div class="stat-card p-4">
+                        <div class="d-flex align-items-center">
+                            <div class="flex-grow-1">
+                                <h5 class="text-muted fw-normal">Today's Orders</h5>
+                                <h3 class="mb-0">{{ today_orders }}</h3>
+                            </div>
+                            <div class="flex-shrink-0">
+                                <i class="fas fa-calendar-day fa-2x text-info"></i>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-xl-4 col-md-6 mb-4">
+                    <div class="stat-card p-4">
+                        <div class="d-flex align-items-center">
+                            <div class="flex-grow-1">
+                                <h5 class="text-muted fw-normal">Total Customers</h5>
+                                <h3 class="mb-0">{{ total_customers }}</h3>
+                            </div>
+                            <div class="flex-shrink-0">
+                                <i class="fas fa-users fa-2x text-success"></i>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Recent Orders for Agent -->
+        <div class="col-12">
+            <div class="stat-card p-4">
+                <h4 class="mb-4">Recent Orders</h4>
+                <div class="table-responsive">
+                    <table class="table table-hover">
+                        <thead>
+                            <tr>
+                                <th>Order ID</th>
+                                <th>Customer</th>
+                                <th>Amount</th>
+                                <th>Status</th>
+                                <th>Deadline</th>
+                                <th>Action</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for order in recent_orders %}
+                            <tr>
+                                <td>#{{ order.id }}</td>
+                                <td>{{ order.customer.user.get_full_name }}</td>
+                                <td>ETB {{ order.total_amount }}</td>
+                                <td>
+                                    <span class="badge bg-{% if order.status == 'delivered' %}success{% elif order.status == 'pending' %}warning{% else %}info{% endif %}">
+                                        {{ order.get_status_display }}
+                                    </span>
+                                </td>
+                                <td>{{ order.deadline|date:"M d, Y" }}</td>
+                                <td>
+                                    {% if order.status == 'assigned' %}
+                                    <a href="{% url 'complete_order' order.id %}" class="btn btn-sm btn-primary-custom">
+                                        Complete
+                                    </a>
+                                    {% endif %}
+                                </td>
+                            </tr>
+                            {% empty %}
+                            <tr>
+                                <td colspan="6" class="text-center">No orders found</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+    {% elif user.role == 'woreda' %}
+        <!-- Woreda Dashboard -->
+        <div class="col-12">
+            <h4 class="mb-4">Delivery Spots Overview</h4>
+            <div class="row">
+                {% for spot in delivery_spots %}
+                <div class="col-xl-4 col-md-6 mb-4">
+                    <div class="stat-card p-4">
+                        <h5 class="mb-3">{{ spot.name }}</h5>
+                        <div class="row text-center">
+                            <div class="col-6">
+                                <h6 class="text-muted">Orders</h6>
+                                <h4>{{ spot.order_set.count }}</h4>
+                            </div>
+                            <div class="col-6">
+                                <h6 class="text-muted">Customers</h6>
+                                <h4>{{ spot.customer_set.count }}</h4>
+                            </div>
+                        </div>
+                        <div class="mt-3">
+                            <a href="#" class="btn btn-sm btn-primary-custom w-100">View Details</a>
+                        </div>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+
+    {% elif user.role == 'customer' %}
+        <!-- Customer Dashboard -->
+        <div class="col-12 mb-4">
+            <div class="row">
+                <div class="col-xl-6 col-md-6 mb-4">
+                    <div class="stat-card p-4">
+                        <h5 class="mb-3">Active Orders</h5>
+                        <h2 class="text-primary">{{ active_orders.count }}</h2>
+                        <p class="text-muted">Orders waiting for delivery</p>
+                    </div>
+                </div>
+                <div class="col-xl-6 col-md-6 mb-4">
+                    <div class="stat-card p-4">
+                        <h5 class="mb-3">Delivery Spot</h5>
+                        <h6>{{ user.customer_profile.delivery_spot.name }}</h6>
+                        <p class="text-muted mb-0">{{ user.customer_profile.delivery_spot.phone }}</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Active Orders for Customer -->
+        {% if active_orders %}
+        <div class="col-12 mb-4">
+            <div class="stat-card p-4">
+                <h4 class="mb-4">Active Orders</h4>
+                <div class="table-responsive">
+                    <table class="table table-hover">
+                        <thead>
+                            <tr>
+                                <th>Order ID</th>
+                                <th>Total Amount</th>
+                                <th>Status</th>
+                                <th>Deadline</th>
+                                <th>Created Date</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for order in active_orders %}
+                            <tr>
+                                <td>#{{ order.id }}</td>
+                                <td>ETB {{ order.total_amount }}</td>
+                                <td>
+                                    <span class="badge bg-warning">{{ order.get_status_display }}</span>
+                                </td>
+                                <td>{{ order.deadline|date:"M d, Y" }}</td>
+                                <td>{{ order.created_at|date:"M d, Y" }}</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+        {% endif %}
+
+        <!-- Order History -->
+        <div class="col-12">
+            <div class="stat-card p-4">
+                <h4 class="mb-4">Recent Order History</h4>
+                <div class="table-responsive">
+                    <table class="table table-hover">
+                        <thead>
+                            <tr>
+                                <th>Order ID</th>
+                                <th>Total Amount</th>
+                                <th>Status</th>
+                                <th>Date</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for order in order_history %}
+                            <tr>
+                                <td>#{{ order.id }}</td>
+                                <td>ETB {{ order.total_amount }}</td>
+                                <td>
+                                    <span class="badge bg-{% if order.status == 'delivered' %}success{% elif order.status == 'cancelled' %}danger{% else %}warning{% endif %}">
+                                        {{ order.get_status_display }}
+                                    </span>
+                                </td>
+                                <td>{{ order.created_at|date:"M d, Y" }}</td>
+                            </tr>
+                            {% empty %}
+                            <tr>
+                                <td colspan="4" class="text-center">No order history found</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    {% endif %}
+</div>
+{% endblock %}

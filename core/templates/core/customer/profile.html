@@ -1,0 +1,206 @@
+{% extends 'core/base.html' %}
+
+{% block title %}My Profile{% endblock %}
+
+{% block page_title %}My Profile{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-md-4">
+        <div class="stat-card p-4 text-center">
+            <div class="mb-4">
+                {% if user.photo %}
+                <img src="{{ user.photo.url }}" alt="Profile Photo" class="rounded-circle" width="120" height="120">
+                {% else %}
+                <div class="rounded-circle bg-primary text-white d-inline-flex align-items-center justify-content-center" 
+                     style="width: 120px; height: 120px;">
+                    <i class="fas fa-user fa-3x"></i>
+                </div>
+                {% endif %}
+            </div>
+            <h4>{{ user.get_full_name }}</h4>
+            <p class="text-muted">{{ user.email }}</p>
+            <div class="badge bg-primary mb-3">{{ user.customer_profile.get_customer_type_display }}</div>
+            
+            <div class="mt-4">
+                <p><i class="fas fa-phone me-2"></i>{{ user.phone }}</p>
+                <p><i class="fas fa-map-marker-alt me-2"></i>
+                    {{ user.customer_profile.sub_city }}, {{ user.customer_profile.woreda.name }}
+                </p>
+                <p><i class="fas fa-home me-2"></i>House No: {{ user.customer_profile.house_number }}</p>
+                <p><i class="fas fa-id-card me-2"></i>NFC: <code>{{ user.customer_profile.nfc_id }}</code></p>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-8">
+        <div class="stat-card p-4">
+            <h4 class="mb-4">Edit Profile</h4>
+            
+            <form method="post" enctype="multipart/form-data">
+                {% csrf_token %}
+                
+                <h6>Account Information</h6>
+                <div class="row">
+                    <div class="col-md-6">
+                        <div class="mb-3">
+                            <label class="form-label">First Name</label>
+                            {{ user_form.first_name }}
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="mb-3">
+                            <label class="form-label">Last Name</label>
+                            {{ user_form.last_name }}
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="row">
+                    <div class="col-md-6">
+                        <div class="mb-3">
+                            <label class="form-label">Email</label>
+                            {{ user_form.email }}
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="mb-3">
+                            <label class="form-label">Phone</label>
+                            {{ user_form.phone }}
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="mb-3">
+                    <label class="form-label">Profile Photo</label>
+                    {{ user_form.photo }}
+                </div>
+
+                <hr class="my-4">
+                <h6>Customer Details</h6>
+                
+                <div class="row">
+                    <div class="col-md-6">
+                        <div class="mb-3">
+                            <label class="form-label">Sub City</label>
+                            {{ form.sub_city }}
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="mb-3">
+                            <label class="form-label">Woreda</label>
+                            {{ form.woreda }}
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="row">
+                    <div class="col-md-6">
+                        <div class="mb-3">
+                            <label class="form-label">House Number</label>
+                            {{ form.house_number }}
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="mb-3">
+                            <label class="form-label">Delivery Spot</label>
+                            {{ form.delivery_spot }}
+                        </div>
+                    </div>
+                </div>
+
+                {% if user.customer_profile.customer_type == 'household' %}
+                <div class="row">
+                    <div class="col-md-6">
+                        <div class="mb-3">
+                            <label class="form-label">Family Size</label>
+                            {{ form.family_size }}
+                        </div>
+                    </div>
+                </div>
+                {% else %}
+                <div class="row">
+                    <div class="col-md-4">
+                        <div class="mb-3">
+                            <label class="form-label">TIN Number</label>
+                            {{ form.tin }}
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="mb-3">
+                            <label class="form-label">License Number</label>
+                            {{ form.license_number }}
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="mb-3">
+                            <label class="form-label">Field of Work</label>
+                            {{ form.field_of_work }}
+                        </div>
+                    </div>
+                </div>
+                {% endif %}
+
+                <div class="row">
+                    <div class="col-md-6">
+                        <div class="mb-3">
+                            <label class="form-label">Latitude</label>
+                            {{ form.latitude }}
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="mb-3">
+                            <label class="form-label">Longitude</label>
+                            {{ form.longitude }}
+                        </div>
+                    </div>
+                </div>
+
+                <div class="d-grid">
+                    <button type="submit" class="btn btn-primary-custom">
+                        <i class="fas fa-save me-2"></i>Update Profile
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    // Add form-control class to all form fields
+    const formFields = document.querySelectorAll('input, select');
+    formFields.forEach(field => {
+        if (field.type !== 'file') {
+            field.classList.add('form-control');
+        }
+    });
+
+    // Get current location for coordinates
+    const latitudeField = document.getElementById('id_latitude');
+    const longitudeField = document.getElementById('id_longitude');
+    
+    if (latitudeField && longitudeField) {
+        const getLocationBtn = document.createElement('button');
+        getLocationBtn.type = 'button';
+        getLocationBtn.className = 'btn btn-outline-primary btn-sm mt-2';
+        getLocationBtn.innerHTML = '<i class="fas fa-location-arrow me-1"></i>Get Current Location';
+        
+        getLocationBtn.addEventListener('click', function() {
+            if (navigator.geolocation) {
+                navigator.geolocation.getCurrentPosition(function(position) {
+                    latitudeField.value = position.coords.latitude.toFixed(6);
+                    longitudeField.value = position.coords.longitude.toFixed(6);
+                }, function(error) {
+                    alert('Unable to get your location. Please enter coordinates manually.');
+                });
+            } else {
+                alert('Geolocation is not supported by this browser.');
+            }
+        });
+        
+        latitudeField.parentNode.appendChild(getLocationBtn);
+    }
+});
+</script>
+{% endblock %}
